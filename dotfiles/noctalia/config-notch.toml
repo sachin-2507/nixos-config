@@ -239,6 +239,45 @@ fill_mode = "crop"
 [wallpaper.default]
 path = "~/.config/noctalia/wallpapers/obsidian.jpg"
 
+[plugins]
+enabled = [ "aurora/controls" ]
+
+[[plugins.source]]
+enabled = true
+kind = "path"
+location = "~/.config/noctalia/plugins"
+name = "local"
+
+[[plugins.source]]
+enabled = true
+kind = "git"
+location = "https://github.com/noctalia-dev/official-plugins"
+name = "official"
+
+[[plugins.source]]
+enabled = true
+kind = "git"
+location = "https://github.com/noctalia-dev/community-plugins"
+name = "community"
+
+[[control_center.shortcuts]]
+type = "wifi"
+
+[[control_center.shortcuts]]
+type = "bluetooth"
+
+[[control_center.shortcuts]]
+type = "caffeine"
+
+[[control_center.shortcuts]]
+type = "nightlight"
+
+[[control_center.shortcuts]]
+type = "aurora/controls:true_tone"
+
+[[control_center.shortcuts]]
+type = "aurora/controls:panel_open"
+
 [theme.templates]
 enable_builtin_templates = true
 builtin_ids = [ "niri", "gtk3", "gtk4", "helix", "btop" ]

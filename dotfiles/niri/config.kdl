@@ -157,6 +157,7 @@ binds {
     Mod+Shift+L hotkey-overlay-title="Lock Screen (Noctalia)" { spawn "noctalia" "msg" "session" "lock"; }
 
     // --- Quick Utilities ---
+    Mod+Shift+M hotkey-overlay-title="System Controls Panel (Noctalia)" { spawn "noctalia" "msg" "panel-toggle" "aurora/controls:panel"; }
     Mod+Shift+B hotkey-overlay-title="Toggle Top Bar Mode (Pinned / Auto-Hide)" { spawn "noctalia-toggle-bar-mode"; }
     Mod+Shift+T hotkey-overlay-title="Toggle True Tone & Auto-Brightness" { spawn "aurora-ambient-toggle"; }
     Mod+Shift+C hotkey-overlay-title="Color Picker (Noctalia)" { spawn "noctalia" "msg" "color-pick"; }

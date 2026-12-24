@@ -65,6 +65,7 @@ let
   # Extend Noctalia's Caffeine toggle (which inhibits `idle`) to also inhibit
   # `handle-lid-switch:sleep` so locking and closing the lid keeps the machine awake
   # while Caffeine is ON (just like macOS Caffeinate / Amphetamine).
+  # Respects ~/.local/state/aurora-controls/caffeine_lid ("1" default / "0" disabled).
   noctaliaCaffeineLid = pkgs.writeShellApplication {
     name = "noctalia-caffeine-lid";
     runtimeInputs = [
@@ -74,6 +75,7 @@ let
     ];
     text = ''
       inhibitor_pid=""
+      flag_file="''${XDG_STATE_HOME:-$HOME/.local/state}/aurora-controls/caffeine_lid"
 
       cleanup() {
         if [ -n "$inhibitor_pid" ] && kill -0 "$inhibitor_pid" 2>/dev/null; then
@@ -84,8 +86,15 @@ let
       }
       trap cleanup EXIT INT TERM
 
+      lid_guard_enabled() {
+        if [ -r "$flag_file" ] && [ "$(tr -d '[:space:]' < "$flag_file")" = "0" ]; then
+          return 1
+        fi
+        return 0
+      }
+
       sync_state() {
-        if systemd-inhibit --list --json=short --no-pager 2>/dev/null \
+        if lid_guard_enabled && systemd-inhibit --list --json=short --no-pager 2>/dev/null \
             | grep -q '"who":"noctalia"[^}]*"what":"idle"[^}]*"why":"Caffeine"'; then
           if [ -z "$inhibitor_pid" ] || ! kill -0 "$inhibitor_pid" 2>/dev/null; then
             systemd-inhibit \
@@ -101,6 +110,7 @@ let
         fi
       }
 
+      trap sync_state USR1
       sync_state
       # Event-driven watch on systemd-logind BlockInhibited property (0% CPU while idle).
       busctl monitor --system \
@@ -209,6 +219,12 @@ in
         "L+ %h/.config/noctalia/palettes/Obsidian.json - - - - ${../../dotfiles/noctalia/palettes/Obsidian.json}"
         "d %h/.config/noctalia/wallpapers 0755 - - -"
         "L+ %h/.config/noctalia/wallpapers/obsidian.jpg - - - - ${../../dotfiles/noctalia/wallpapers/obsidian.jpg}"
+        "d %h/.config/noctalia/plugins/controls 0755 - - -"
+        "L+ %h/.config/noctalia/plugins/catalog.toml - - - - ${../../dotfiles/noctalia/plugins/catalog.toml}"
+        "L+ %h/.config/noctalia/plugins/controls/plugin.toml - - - - ${../../dotfiles/noctalia/plugins/controls/plugin.toml}"
+        "L+ %h/.config/noctalia/plugins/controls/panel.luau - - - - ${../../dotfiles/noctalia/plugins/controls/panel.luau}"
+        "L+ %h/.config/noctalia/plugins/controls/shortcut-truetone.luau - - - - ${../../dotfiles/noctalia/plugins/controls/shortcut-truetone.luau}"
+        "L+ %h/.config/noctalia/plugins/controls/shortcut-panel.luau - - - - ${../../dotfiles/noctalia/plugins/controls/shortcut-panel.luau}"
         "d %h/.config/noctalia/templates/cosmic 0755 - - -"
         "L+ %h/.config/noctalia/templates/cosmic/v2-palette.ron - - - - ${../../dotfiles/noctalia/templates/cosmic/v2-palette.ron}"
         "L+ %h/.config/noctalia/templates/cosmic/v2-background.ron - - - - ${../../dotfiles/noctalia/templates/cosmic/v2-background.ron}"

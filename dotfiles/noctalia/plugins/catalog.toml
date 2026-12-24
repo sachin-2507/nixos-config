@@ -1,0 +1,14 @@
+# Local NixOS-managed Noctalia v5 plugin source catalog.
+
+[[plugin]]
+id = "aurora/controls"
+name = "System Controls"
+version = "1.0.0"
+updated_at = 1798114800
+added_at = 1798114800
+author = "aurora"
+license = "MIT"
+icon = "adjustments-horizontal"
+description = "Native runtime toggles for Auto-Brightness, True Tone, Notch Bar, Dock, and Caffeine Lid-Guard."
+plugin_api = 43
+tags = ["system", "apple-silicon", "controls"]

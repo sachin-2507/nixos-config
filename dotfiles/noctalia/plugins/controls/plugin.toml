@@ -1,0 +1,26 @@
+id = "aurora/controls"
+name = "System Controls"
+version = "1.0.0"
+plugin_api = 43
+author = "aurora"
+license = "MIT"
+dependencies = []
+tags = ["system", "controls"]
+icon = "adjustments-horizontal"
+description = "Native runtime toggles for Auto-Brightness, True Tone, Top Bar, Floating Dock, and Caffeine Lid-Guard."
+
+[[shortcut]]
+id = "true_tone"
+entry = "shortcut-truetone.luau"
+
+[[shortcut]]
+id = "panel_open"
+entry = "shortcut-panel.luau"
+
+[[panel]]
+id = "panel"
+entry = "panel.luau"
+width = 430
+height = 510
+placement = "floating"
+position = "center"

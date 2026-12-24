@@ -3,6 +3,11 @@
 # zero-dependency gawk daemon, adjusts backlight silently via systemd-logind D-Bus
 # (respecting manual F1/F2 overrides with adaptive decay), and drives True Tone via
 # Noctalia's wlr-gamma-control-v1 -> Niri DRM CTM pipeline.
+#
+# Runtime flags (controlled by the Noctalia `aurora/controls` plugin or CLI):
+#   ~/.local/state/aurora-controls/auto_brightness  ("1" default / "0" disabled)
+#   ~/.local/state/aurora-controls/true_tone        ("1" default / "0" disabled)
+#   ~/.local/state/aurora-controls/reset_offset     (presence triggers offset reset)
 {
   config,
   lib,
@@ -36,12 +41,31 @@ let
         exit 0
       fi
 
-      exec gawk -v als_dir="$als_dir" -v bl_dir="$bl_dir" '
+      state_dir="''${XDG_STATE_HOME:-$HOME/.local/state}/aurora-controls"
+      mkdir -p "$state_dir"
+
+      exec gawk -v als_dir="$als_dir" -v bl_dir="$bl_dir" -v state_dir="$state_dir" '
       function read_num(path,    v, ok) {
         ok = (getline v < path)
         close(path)
         if (ok <= 0) return -1
         return v + 0
+      }
+
+      function read_flag(path, default_val,    v, ok) {
+        ok = (getline v < path)
+        close(path)
+        if (ok <= 0) return default_val
+        gsub(/[[:space:]]/, "", v)
+        if (v == "0" || v == "false") return 0
+        if (v == "1" || v == "true") return 1
+        return default_val
+      }
+
+      function file_exists(path,    v, ok) {
+        ok = (getline v < path)
+        close(path)
+        return (ok >= 0)
       }
 
       function clamp(x, lo, hi) {
@@ -86,9 +110,12 @@ let
         max_b = read_num(bl_dir "/max_brightness")
         if (max_b <= 0) exit 0
 
-        lux_path = als_dir "/in_illuminance_input"
-        ct_path  = als_dir "/in_colortemp_input"
-        bl_path  = bl_dir "/actual_brightness"
+        lux_path   = als_dir "/in_illuminance_input"
+        ct_path    = als_dir "/in_colortemp_input"
+        bl_path    = bl_dir "/actual_brightness"
+        ab_flag    = state_dir "/auto_brightness"
+        tt_flag    = state_dir "/true_tone"
+        reset_flag = state_dir "/reset_offset"
 
         lux_ema = read_num(lux_path)
         if (lux_ema < 0) lux_ema = 100.0
@@ -103,7 +130,7 @@ let
         anchor_lux = (lux_ema > 1.0 ? lux_ema : 1.0)
         last_written = cur_b
         last_k = -1
-        nl_yielding = 0
+        tt_cleared = 0
         nl_tick = 0
         prev_time = systime()
 
@@ -116,9 +143,13 @@ let
           ct  = read_num(ct_path)
           actual = read_num(bl_path)
 
+          ab_enabled = read_flag(ab_flag, 1)
+          tt_enabled = read_flag(tt_flag, 1)
+
           if (lux >= 0 && actual >= 0) {
-            # Reset manual offset cleanly after suspend/resume (wall clock jump > 15s).
-            if (dt > 15) {
+            # Reset manual offset cleanly after suspend/resume or explicit plugin reset.
+            if (dt > 15 || file_exists(reset_flag)) {
+              if (file_exists(reset_flag)) system("rm -f \"" reset_flag "\"")
               lux_ema = lux
               if (ct >= 2000 && ct <= 10000) ct_ema = ct
               manual_offset = 0.0
@@ -131,34 +162,40 @@ let
               }
             }
 
-            base = base_brightness(lux_ema, max_b)
+            if (ab_enabled) {
+              base = base_brightness(lux_ema, max_b)
 
-            # Detect manual F1/F2 or slider adjustment (macOS adaptive offset model).
-            if (last_written >= 0 && ((actual - last_written) >= 5 || (last_written - actual) >= 5)) {
-              manual_offset = actual - base
-              anchor_lux = (lux_ema > 1.0 ? lux_ema : 1.0)
+              # Detect manual F1/F2 or slider adjustment (macOS adaptive offset model).
+              if (last_written >= 0 && ((actual - last_written) >= 5 || (last_written - actual) >= 5)) {
+                manual_offset = actual - base
+                anchor_lux = (lux_ema > 1.0 ? lux_ema : 1.0)
+                last_written = actual
+              } else if (manual_offset != 0.0) {
+                # Decay offset faster when ambient lighting shifts significantly (>2x change),
+                # and gently over ~30-45 min in steady lighting.
+                if (lux_ema > anchor_lux * 2.0 || lux_ema < anchor_lux * 0.5) {
+                  manual_offset *= 0.85
+                } else {
+                  manual_offset *= 0.9992
+                }
+                if (manual_offset > -1.5 && manual_offset < 1.5) manual_offset = 0.0
+              }
+
+              target = int(clamp(base + manual_offset, int(max_b * 0.04), max_b) + 0.5)
+              diff = target - actual
+              if (diff >= 8 || diff <= -8) {
+                steps = 4
+                for (s = 1; s <= steps; s++) {
+                  v = int(actual + (diff * s) / steps + 0.5)
+                  set_bl(v)
+                  last_written = v
+                  if (s < steps) system("sleep 0.06")
+                }
+              }
+            } else {
+              # While Auto-Brightness is paused, track actual so re-enabling starts smoothly.
               last_written = actual
-            } else if (manual_offset != 0.0) {
-              # Decay offset faster when ambient lighting shifts significantly (>2x change),
-              # and gently over ~30-45 min in steady lighting.
-              if (lux_ema > anchor_lux * 2.0 || lux_ema < anchor_lux * 0.5) {
-                manual_offset *= 0.85
-              } else {
-                manual_offset *= 0.9992
-              }
-              if (manual_offset > -1.5 && manual_offset < 1.5) manual_offset = 0.0
-            }
-
-            target = int(clamp(base + manual_offset, int(max_b * 0.04), max_b) + 0.5)
-            diff = target - actual
-            if (diff >= 8 || diff <= -8) {
-              steps = 4
-              for (s = 1; s <= steps; s++) {
-                v = int(actual + (diff * s) / steps + 0.5)
-                set_bl(v)
-                last_written = v
-                if (s < steps) system("sleep 0.06")
-              }
+              manual_offset = 0.0
             }
           }
 
@@ -170,14 +207,14 @@ let
             nl_tick--
           }
 
-          if (nl_active) {
-            if (!nl_yielding) {
+          if (!tt_enabled || nl_active) {
+            if (!tt_cleared) {
               system("noctalia msg nightlight-temperature-clear >/dev/null 2>&1")
-              nl_yielding = 1
+              tt_cleared = 1
               last_k = -1
             }
           } else {
-            nl_yielding = 0
+            tt_cleared = 0
             # Subtle macOS True Tone white point: 5400K (warm indoor) -> 6500K (daylight).
             frac = clamp((ct_ema - 2500.0) / 4000.0, 0.0, 1.0)
             tt_k = int((5400.0 + frac * 1100.0) / 50.0 + 0.5) * 50
@@ -197,16 +234,24 @@ let
   auroraAmbientToggle = pkgs.writeShellApplication {
     name = "aurora-ambient-toggle";
     runtimeInputs = [
+      pkgs.coreutils
       pkgs.noctalia
-      pkgs.systemd
     ];
     text = ''
-      if systemctl --user is-active --quiet aurora-ambient.service; then
-        systemctl --user stop aurora-ambient.service
+      state_dir="''${XDG_STATE_HOME:-$HOME/.local/state}/aurora-controls"
+      mkdir -p "$state_dir"
+      cur="1"
+      if [ -r "$state_dir/true_tone" ] && [ "$(tr -d '[:space:]' < "$state_dir/true_tone")" = "0" ]; then
+        cur="0"
+      fi
+      if [ "$cur" = "1" ]; then
+        printf '0\n' > "$state_dir/true_tone"
+        printf '0\n' > "$state_dir/auto_brightness"
         noctalia msg nightlight-temperature-clear >/dev/null 2>&1 || true
         noctalia msg osd-show sun-off "True Tone & Auto-Brightness Off" >/dev/null 2>&1 || true
       else
-        systemctl --user start aurora-ambient.service
+        printf '1\n' > "$state_dir/true_tone"
+        printf '1\n' > "$state_dir/auto_brightness"
         noctalia msg osd-show sun "True Tone & Auto-Brightness On" >/dev/null 2>&1 || true
       fi
     '';
