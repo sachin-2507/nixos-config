@@ -9,6 +9,7 @@ let
   inherit (config.my) hostName flakeDir isAurora;
   hw = config.my.hardware;
   hasFlatpak = config.my.flatpak.enable;
+  hasNoctalia = config.my.desktop.niriNoctalia.enable;
 
   # Strip enlightenment.efl from fastfetch-unwrapped on Aurora so Aurora's
   # Mesa/libinput overlay never triggers a local EFL compilation.
@@ -22,13 +23,137 @@ let
     else
       pkgs.fastfetch;
 
-  # Generate a host-aware ~/justfile (ujust-style ergonomics) deployed to every user.
+  # Interactive first-time setup wizard for fresh Macs and Linux machines.
+  # Checks live state first and only prompts for one-time items not yet configured.
+  onboardScript = pkgs.writeShellApplication {
+    name = "nixos-onboard";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.gnugrep
+    ];
+    text = ''
+      echo "=== First-Time Machine Onboarding (${hostName}) ==="
+      echo ""
+
+      step_done() { printf "  [OK]   %s\n" "$1"; }
+      step_todo() { printf "  [TODO] %s\n" "$1"; }
+
+      # 1. Touch ID / Fingerprint enrollment (when fprintd hardware is present)
+      if command -v fprintd-list >/dev/null 2>&1 && fprintd-list "$USER" >/dev/null 2>&1; then
+        if fprintd-list "$USER" 2>/dev/null | grep -qE '^\s+- '; then
+          step_done "Touch ID / Fingerprint already enrolled"
+        else
+          step_todo "Touch ID / Fingerprint not enrolled yet"
+          read -r -p "    Enroll your finger now? [Y/n] " ans
+          if [ "''${ans:-Y}" != "n" ] && [ "''${ans:-Y}" != "N" ]; then
+            fprintd-enroll || true
+          fi
+        fi
+      fi
+
+      # 2. Tailscale mesh login
+      if command -v tailscale >/dev/null 2>&1; then
+        ts_ip="$(tailscale ip -4 2>/dev/null | head -n1 || true)"
+        if [ -n "$ts_ip" ]; then
+          step_done "Tailscale connected ($ts_ip)"
+        else
+          step_todo "Tailscale not signed in"
+          read -r -p "    Sign in to Tailscale now? [Y/n] " ans
+          if [ "''${ans:-Y}" != "n" ] && [ "''${ans:-Y}" != "N" ]; then
+            tailscale up || true
+          fi
+        fi
+      fi
+
+      # 3. GitHub CLI authentication
+      if command -v gh >/dev/null 2>&1; then
+        if gh auth status >/dev/null 2>&1; then
+          step_done "GitHub CLI (gh) authenticated"
+        else
+          step_todo "GitHub CLI (gh) not signed in"
+          read -r -p "    Run 'gh auth login' now? [Y/n] " ans
+          if [ "''${ans:-Y}" != "n" ] && [ "''${ans:-Y}" != "N" ]; then
+            gh auth login || true
+          fi
+        fi
+      fi
+
+      # 4. Atuin cross-device encrypted shell history sync
+      if command -v atuin >/dev/null 2>&1; then
+        if atuin status 2>/dev/null | grep -qi "Username:"; then
+          step_done "Atuin shell history sync connected"
+        else
+          step_todo "Atuin cross-device shell history not signed in"
+          read -r -p "    Log in to existing Atuin account (l), register new (r), or skip (s)? [l/r/S] " ans
+          case "''${ans:-s}" in
+            l|L) atuin login || true ;;
+            r|R) atuin register || true ;;
+          esac
+        fi
+      fi
+
+      echo ""
+      echo "=== Remaining One-Time GUI Sign-Ins (Press Mod+Shift+K for Connect Hub) ==="
+      echo "  • Bitwarden: Sign in -> Security -> 'Unlock with system authentication' (Touch ID)"
+      echo "  • Firefox / Google Chrome: Sign in to Sync (Bitwarden extension is already installed)"
+      echo "  • Valent: Pair your Android / iOS phone (KDE Connect app on same Wi-Fi)"
+    '';
+  };
+
+  # Clean one-screen health dashboard (`ujust status`).
+  statusScript = pkgs.writeShellApplication {
+    name = "nixos-status";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.systemd
+    ];
+    text = ''
+      echo "=== ${hostName} Status ==="
+      printf "  Generation : %s\n" "$(readlink /nix/var/nix/profiles/system | sed 's/system-//;s/-link//')"
+      if [ -r /sys/power/mem_sleep ]; then
+        printf "  Sleep Mode : %s\n" "$(cat /sys/power/mem_sleep)"
+      fi
+      if command -v powerprofilesctl >/dev/null 2>&1; then
+        printf "  Power Prof : %s\n" "$(powerprofilesctl get 2>/dev/null || echo unknown)"
+      fi
+      if [ -r "$HOME/.local/state/aurora-controls/lid_mode" ]; then
+        printf "  Lid Mode   : %s\n" "$(cat "$HOME/.local/state/aurora-controls/lid_mode")"
+      elif [ -d /sys/class/power_supply/macsmc-battery ]; then
+        printf "  Lid Mode   : caffeine (default)\n"
+      fi
+      if [ -S "$HOME/.bitwarden-ssh-agent.sock" ]; then
+        printf "  SSH Agent  : Bitwarden (~/.bitwarden-ssh-agent.sock)\n"
+      else
+        printf "  SSH Agent  : %s\n" "''${SSH_AUTH_SOCK:-unset}"
+      fi
+      if command -v tailscale >/dev/null 2>&1; then
+        ts_ip="$(tailscale ip -4 2>/dev/null | head -n1 || true)"
+        printf "  Tailscale  : %s\n" "''${ts_ip:-disconnected}"
+      fi
+      echo ""
+      echo "=== Services ==="
+      for u in noctalia aurora-ambient noctalia-caffeine-lid valent bitwarden; do
+        if systemctl --user list-unit-files "$u.service" 2>/dev/null | grep -q "$u.service"; then
+          printf "  user/%-24s %s\n" "$u" "$(systemctl --user is-active "$u.service" 2>/dev/null || true)"
+        fi
+      done
+      for s in tailscaled avahi-daemon usbmuxd power-profiles-daemon automatic-timezoned; do
+        if systemctl list-unit-files "$s.service" 2>/dev/null | grep -q "$s.service"; then
+          printf "  sys/%-25s %s\n" "$s" "$(systemctl is-active "$s.service" 2>/dev/null || true)"
+        fi
+      done
+    '';
+  };
+
+  # Generate a host-aware system justfile deployed to ~/.config/just/justfile
+  # and invoked from ANY directory via `ujust <recipe>` (or `just -g <recipe>`).
   justfile = pkgs.writeText "justfile" (
     ''
-      # ujust-inspired shortcuts for ${hostName} (${flakeDir})
+      # Bazzite-style ujust recipes for ${hostName} (${flakeDir})
+      # Run from ANY directory with `ujust <recipe>` (or `just -g <recipe>`).
 
       default:
-          @just --list
+          @just --justfile {{justfile()}} --list
 
       # Test local config changes without touching the bootloader
       test:
@@ -42,6 +167,14 @@ let
       rollback:
           sudo nixos-rebuild switch --rollback
 
+      # First-time interactive machine setup (Touch ID, Tailscale, gh, Atuin)
+      onboard:
+          ${onboardScript}/bin/nixos-onboard
+
+      # Show one-screen system, service, Tailscale, power & SSH agent status
+      status:
+          ${statusScript}/bin/nixos-status
+
       # Safely clean old Nix generations (keeping last 5 / 7 days)${lib.optionalString hasFlatpak " and unused Flatpaks"}
       clean:
           nh clean all --keep 5 --keep-since 7d
@@ -53,6 +186,13 @@ let
       diff:
           git -C ${flakeDir} status -s
           git -C ${flakeDir} diff
+    ''
+    + lib.optionalString hasNoctalia ''
+
+      # Force-sync current Noctalia theme and wallpaper to the login greeter
+      sync-greeter:
+          noctalia msg templates-apply
+          noctalia msg greeter-sync
     ''
     + (
       if isAurora then
@@ -95,6 +235,15 @@ let
         + lib.optionalString hasFlatpak "    flatpak update -y\n"
     )
   );
+
+  # Bazzite-style global `ujust` command (works from any directory, keeps ~/ spotless).
+  ujustPkg = pkgs.writeShellApplication {
+    name = "ujust";
+    runtimeInputs = [ pkgs.just ];
+    text = ''
+      exec just --justfile "${justfile}" --working-directory "$PWD" "$@"
+    '';
+  };
 in
 {
   networking.hostName = hostName;
@@ -151,6 +300,7 @@ in
   # Core CLI tools (zero GTK, zero Qt).
   environment.systemPackages = with pkgs; [
     just
+    ujustPkg
     gh
     btop
     fastfetchPkg
@@ -158,10 +308,13 @@ in
     helix
   ];
 
-  # Deploy generated ~/justfile automatically for every configured user.
+  # Deploy generated justfile cleanly inside ~/.config/just/justfile (native `just -g` path)
+  # and remove any legacy ~/justfile symlink so the home directory stays spotless.
   systemd.user.tmpfiles.users = lib.genAttrs config.my.users (_: {
     rules = [
-      "L+ %h/justfile - - - - ${justfile}"
+      "r %h/justfile - - - -"
+      "d %h/.config/just 0755 - - -"
+      "L+ %h/.config/just/justfile - - - - ${justfile}"
     ];
   });
 }

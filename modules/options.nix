@@ -151,10 +151,24 @@ in
     passkeys = {
       enable = mkEnableOption "Cross-platform FIDO2/WebAuthn passkey support (hardware keys + Bitwarden)";
 
-      bitwarden.enable = mkOption {
-        type = types.bool;
-        default = passkeysDefault;
-        description = "Install Bitwarden Desktop (Touch ID / Polkit unlock + SSH agent), rbw CLI, and auto-install Bitwarden browser extensions.";
+      bitwarden = {
+        enable = mkOption {
+          type = types.bool;
+          default = passkeysDefault;
+          description = "Install Bitwarden Desktop (Touch ID / Polkit unlock + SSH agent), rbw CLI, and auto-install Bitwarden browser extensions.";
+        };
+
+        autostart = mkOption {
+          type = types.bool;
+          default = true;
+          description = "Start Bitwarden Desktop in the background tray at login via systemd (always uses current Nix store path).";
+        };
+
+        sshAgent = mkOption {
+          type = types.bool;
+          default = true;
+          description = "Point SSH_AUTH_SOCK to Bitwarden's Touch ID SSH agent (~/.bitwarden-ssh-agent.sock).";
+        };
       };
     };
 

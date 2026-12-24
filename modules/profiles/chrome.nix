@@ -43,9 +43,13 @@ in
     programs.chromium = {
       enable = true;
       extraOpts = {
-        # Let GNOME Keyring / Bitwarden stay cleanly in charge without duplicate nags
-        MetricsReportingEnabled = false;
-        DefaultBrowserSettingEnabled = false;
+        MetricsReportingEnabled = lib.mkDefault false;
+        DefaultBrowserSettingEnabled = lib.mkDefault false;
+        PromotionalTabsEnabled = lib.mkDefault false;
+        BackgroundModeEnabled = lib.mkDefault false;
+        BrowserSignin = lib.mkDefault 1;
+        HardwareAccelerationModeEnabled = lib.mkDefault true;
+        AutofillCreditCardEnabled = lib.mkDefault false;
       };
     };
   };

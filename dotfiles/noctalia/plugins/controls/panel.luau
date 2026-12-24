@@ -52,6 +52,7 @@ local tailscaleState = "Off" -- "Running" | "Stopped" | "NeedsLogin" | "Off"
 local syncthingOn = false
 local airplayOn = false
 local lanMouseOn = false
+local sshAgentActive = false
 local connectPolling = false
 local connectRefreshSeq = 0
 
@@ -253,7 +254,8 @@ local function pollConnectState()
       if hasSyncthing then 'st=$(systemctl --user is-active syncthing.service 2>/dev/null || true)' else 'st=""',
       if hasAirplay then 'ap=$(systemctl --user is-active uxplay-airplay.service 2>/dev/null || true)' else 'ap=""',
       if hasLanMouse then 'lm=$(systemctl --user is-active lan-mouse.service 2>/dev/null || true)' else 'lm=""',
-      'printf "%s\\n%s\\n%s\\n%s\\n%s\\n" "$ts_ip" "$ts_st" "$st" "$ap" "$lm"',
+      if hasBitwarden then 'sa=$([ -S "$HOME/.bitwarden-ssh-agent.sock" ] && echo active || echo off)' else 'sa=""',
+      'printf "%s\\n%s\\n%s\\n%s\\n%s\\n%s\\n" "$ts_ip" "$ts_st" "$st" "$ap" "$lm" "$sa"',
     }, "; "),
   }
 
@@ -269,6 +271,7 @@ local function pollConnectState()
       syncthingOn = (lines[3] == "active")
       airplayOn = (lines[4] == "active")
       lanMouseOn = (lines[5] == "active")
+      sshAgentActive = (lines[6] == "active")
     end
     render()
   end)
@@ -624,11 +627,13 @@ local function buildConnectSections(): { UiNode }
 
   -- Subtle discovery hint for automatic zero-UI integrations
   local hints: { string } = {}
-  if hasIosUsb then
-    table.insert(hints, "Plug in iPhone/iPad via USB-C to browse files in COSMIC Files")
+  if sshAgentActive then
+    table.insert(hints, "Bitwarden Touch ID SSH Agent active")
+  elseif hasBitwarden then
+    table.insert(hints, "Bitwarden passkeys are pre-installed in Firefox & Chrome")
   end
-  if hasBitwarden then
-    table.insert(hints, "Bitwarden passkeys are pre-installed in Firefox & Google Chrome")
+  if hasIosUsb then
+    table.insert(hints, "USB-C iPhone/iPad files mount automatically in COSMIC Files")
   end
   if #hints > 0 then
     table.insert(sections, ui.row({

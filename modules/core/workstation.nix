@@ -19,7 +19,40 @@ in
     lib.mkMerge [
       # --- Cross-platform desktop conveniences (Aurora + standard Linux) ---
       {
-        programs.firefox.enable = mkWorkstationDefault true;
+        programs.firefox = {
+          enable = mkWorkstationDefault true;
+          policies = {
+            DisableTelemetry = lib.mkDefault true;
+            DisableFirefoxStudies = lib.mkDefault true;
+            DisablePocket = lib.mkDefault true;
+            DisableFirefoxAccounts = lib.mkDefault false;
+            DontCheckDefaultBrowser = lib.mkDefault true;
+            NoDefaultBookmarks = lib.mkDefault true;
+            FirefoxHome = {
+              Pocket = lib.mkDefault false;
+              SponsoredTopSites = lib.mkDefault false;
+              SponsoredPocket = lib.mkDefault false;
+            };
+            Preferences = {
+              "ui.systemUsesDarkTheme" = {
+                Value = 1;
+                Status = "default";
+              };
+              "widget.use-xdg-desktop-portal.file-picker" = {
+                Value = 1;
+                Status = "default";
+              };
+              "media.ffmpeg.vaapi.enabled" = {
+                Value = true;
+                Status = "default";
+              };
+              "browser.tabs.warnOnClose" = {
+                Value = false;
+                Status = "default";
+              };
+            };
+          };
+        };
         services.power-profiles-daemon.enable = mkWorkstationDefault true;
         services.printing.enable = mkWorkstationDefault true;
         services.udisks2.enable = mkWorkstationDefault true;

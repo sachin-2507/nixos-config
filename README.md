@@ -18,7 +18,7 @@ Built around a cohesive, **zero-Qt, pure-Wayland desktop** (**Niri** + **Noctali
 - **Truly Modular Across Macs & Linux PCs:**
   - **Aurora Silicon Macs:** Preserves `sudo aurora-update`, GRUB/Stage 2 trial updates, binary caches, Apple Silicon kernel, Mesa/Vulkan, AVD VA-API, `speakerguardd-v2`, Touch ID/SEP, and `aurora-flatpak-gl`.
   - **Standard Linux (`x86_64-linux` / `aarch64-linux`):** `modules/core/workstation.nix` automatically wires PipeWire, NetworkManager, Bluetooth, `hardware.graphics`, Firefox, `power-profiles-daemon`, `zramSwap`, `printing`, `udisks2`, and `fwupd` with `lib.mkDefault` so any Linux laptop or desktop boots fully functional out of the box.
-- **Zero Manual Copy on Fresh Machines:** Packages, services, `~/justfile`, XDG MIME defaults, dotfiles, plugins, templates, wallpaper, and Flathub/Flatpaks are provisioned automatically on `nixos-rebuild switch`.
+- **Zero Manual Copy on Fresh Machines:** Packages, services, `ujust` (stored cleanly at `~/.config/just/justfile`, zero `~/` clutter), browser policies, Bitwarden safe defaults + SSH Agent, XDG MIME defaults, dotfiles, plugins, templates, wallpaper, and Flathub/Flatpaks are provisioned automatically on `nixos-rebuild switch`—with a single `ujust onboard` walkthrough for one-time logins.
 
 ---
 
@@ -43,8 +43,8 @@ nixos-config/
 ├── modules/
 │   ├── options.nix                # Central `my.*` option declarations
 │   ├── core/
-│   │   ├── common.nix             # Base CLI, fonts, timezone, logind, nh, generated ~/justfile
-│   │   ├── workstation.nix        # Cross-platform desktop plumbing (PipeWire, NM, BT, Firefox, zram)
+│   │   ├── common.nix             # Base CLI, fonts, timezone, logind, nh, ujust + ~/.config/just/justfile
+│   │   ├── workstation.nix        # Cross-platform desktop plumbing (PipeWire, NM, BT, Firefox policies, zram)
 │   │   ├── aurora.nix             # Aurora minimal profile, aurora.update.flake, cec=false
 │   │   ├── aurora-ambient.nix     # Apple Silicon ALS auto-brightness & True Tone + ambient.kdl
 │   │   └── flatpak.nix            # Declarative Flathub remote + Flatpak app sync
@@ -96,7 +96,7 @@ Every host declares only the features it wants inside `hosts/<name>/default.nix`
 | `my.desktop.niriNoctalia.hostNiriConfig` | `null \| path` (`null`) | Per-host Niri outputs/struts file (`~/.config/niri/host.kdl`) |
 | `my.ambientDisplay.enable` | `bool` (`false`) | Apple Silicon ALS Auto-Brightness, True Tone (`CTM`), and `Mod+Shift+T` shortcut |
 | `my.browsers.chrome.enable` | `bool` (`false`) | Official Google Chrome (native Wayland HiDPI, VA-API, 2-finger swipe, caBLE passkeys) |
-| `my.passkeys.enable` / `.bitwarden.enable` | `bool` (`false`) | FIDO2/YubiKey udev + Bitwarden Desktop (Touch ID unlock + SSH agent), `rbw`, auto browser extensions |
+| `my.passkeys.enable` / `.bitwarden.*` | `bool` (`false`) | FIDO2/YubiKey udev + Bitwarden Desktop (autostart, dark/SSH-agent defaults, `SSH_AUTH_SOCK`), `rbw`, auto browser extensions |
 | `my.continuity.enable` *(+ 9 sub-toggles)* | `bool` (`false`) | LocalSend, Valent, Tailscale, Syncthing, `lan-mouse`, UxPlay AirPlay, `scrcpy`, iPhone USB-C, `rclone` |
 | `my.shell.modern.enable` | `bool` (`false`) | `starship`, `atuin` synced history, `zoxide`, `fzf`, `ripgrep`, `fd`, `eza`, `bat`, `mosh` |
 | `my.dev.enable` *(+ `.zed`, `.mise`, `.tools`)* | `bool` (`false`) | **Zed** (live Noctalia theme), **`mise`** + `nix-ld` + `nix-direnv`, `gh`, `lazygit`, `delta`, `nixd`, `nixfmt` |
@@ -129,7 +129,7 @@ Every host declares only the features it wants inside `hosts/<name>/default.nix`
    sudo nixos-rebuild test --flake ~/nixos-config#macbook-pro-m5
    sudo nixos-rebuild switch --flake ~/nixos-config#macbook-pro-m5
    ```
-6. Reboot once—your wallpaper, palette, themes, System Controls plugin, and Noctalia Greeter all provision automatically. Enroll Touch ID anytime with `fprintd-enroll`.
+6. Reboot once—your wallpaper, palette, themes, System & Connect hub, browser policies, and Noctalia Greeter all provision automatically. Run **`ujust onboard`** once to enroll Touch ID and sign into Tailscale / `gh` / `atuin`.
 
 ### 2. Adding a Standard Linux PC or Laptop (`x86_64-linux` / `aarch64-linux`)
 
@@ -153,26 +153,29 @@ Every host declares only the features it wants inside `hosts/<name>/default.nix`
 
 1. Copy `users/example.nix` → `users/<name>.nix` and update the username, `description`, and any per-user `packages`.
 2. Add `"<name>"` to that host's `users = [ ... ]` list in `flake.nix`.
-3. `git add users/<name>.nix flake.nix && just switch`.
+3. `git add users/<name>.nix flake.nix && ujust switch`.
 
-Every user in `users` automatically receives `podman` access (if `my.containers.enable`), `networkmanager` access (on standard Linux), `noctalia-greeter` sync, `~/justfile`, XDG MIME defaults, and all shared dotfiles.
+Every user in `users` automatically receives `podman` access (if `my.containers.enable`), `networkmanager` access (on standard Linux), `noctalia-greeter` sync, global `ujust` (`~/.config/just/justfile`), XDG MIME defaults, and all shared dotfiles.
 
 ---
 
-## Day-to-Day Workflow (`just`)
+## Day-to-Day Workflow (`ujust`)
 
-`~/justfile` is generated per host and automatically omits Flatpak / battery / macOS commands when not applicable:
+Bazzite-style **`ujust`** runs from **any directory** (backed cleanly by `~/.config/just/justfile`, leaving `~/` spotless and keeping `just` free for your project justfiles). Recipes automatically adapt to each host:
 
 | Command | What It Does |
 | :--- | :--- |
-| `just test` | Test local edits without touching GRUB / Stage 2 |
-| `just switch` | Build and permanently activate local edits |
-| `just update` | Run `sudo aurora-update` (on Macs) or flake update + switch (on PCs), plus `flatpak update` if enabled |
-| `just rollback` | Roll back to the previous NixOS generation |
-| `just clean` | Prune old Nix generations (keeps last 5 / 7 days) + unused Flatpaks if enabled |
-| `just diff` | Show `git status` and `git diff` in `~/nixos-config` |
-| `just boot-macos` | *(Aurora Macs only)* One-time boot into macOS on next restart |
-| `just check-hw` | *(Aurora Macs only)* Check power profile, deep sleep, battery thresholds *(laptops)*, and AVD VA-API |
+| `ujust test` | Test local edits without touching GRUB / Stage 2 |
+| `ujust switch` | Build and permanently activate local edits |
+| `ujust update` | Run `sudo aurora-update` (on Macs) or flake update + switch (on PCs), plus `flatpak update` if enabled |
+| `ujust rollback` | Roll back to the previous NixOS generation |
+| `ujust onboard` | Interactive first-time machine setup (Touch ID, Tailscale, `gh`, `atuin`, GUI reminders) |
+| `ujust status` | One-screen health check (generation, services, Tailscale IP, power, lid mode, SSH agent) |
+| `ujust sync-greeter` | Force-sync current Noctalia theme and wallpaper to the login greeter |
+| `ujust clean` | Prune old Nix generations (keeps last 5 / 7 days) + unused Flatpaks if enabled |
+| `ujust diff` | Show `git status` and `git diff` in `~/nixos-config` |
+| `ujust boot-macos` | *(Aurora Macs only)* One-time boot into macOS on next restart |
+| `ujust check-hw` | *(Aurora Macs only)* Check power profile, deep sleep, battery thresholds *(laptops)*, and AVD VA-API |
 
 ---
 
