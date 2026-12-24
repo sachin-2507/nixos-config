@@ -57,9 +57,10 @@ min_length = 0.0
 [widget.media]
 type = "media"
 hide_when_idle = true
+hide_when_no_media = true
 show_progress = true
 max_length = 170.0
-min_length = 40.0
+min_length = 0.0
 
 [widget.notifications]
 type = "notifications"
