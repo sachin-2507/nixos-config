@@ -84,7 +84,7 @@ nixos-config/
    sudo nixos-rebuild test --flake ~/nixos-config#macbook-pro-m5
    sudo nixos-rebuild switch --flake ~/nixos-config#macbook-pro-m5
    ```
-7. Reboot once. On first login, run `noctalia msg templates-apply && noctalia msg greeter-sync` once (and enroll Touch ID with `fprintd-enroll` if desired).
+7. Reboot once—your Obsidian wallpaper, palette, Niri/COSMIC/GTK/Helix/btop themes, and Noctalia Greeter all provision automatically on first login. Enroll Touch ID anytime with `fprintd-enroll`.
 
 ### 2. Adding a New Host (e.g., an `x86_64-linux` PC)
 

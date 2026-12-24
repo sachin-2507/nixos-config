@@ -62,6 +62,57 @@ let
     '';
   };
 
+  # Extend Noctalia's Caffeine toggle (which inhibits `idle`) to also inhibit
+  # `handle-lid-switch:sleep` so locking and closing the lid keeps the machine awake
+  # while Caffeine is ON (just like macOS Caffeinate / Amphetamine).
+  noctaliaCaffeineLid = pkgs.writeShellApplication {
+    name = "noctalia-caffeine-lid";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.gnugrep
+      pkgs.systemd
+    ];
+    text = ''
+      inhibitor_pid=""
+
+      cleanup() {
+        if [ -n "$inhibitor_pid" ] && kill -0 "$inhibitor_pid" 2>/dev/null; then
+          kill "$inhibitor_pid" 2>/dev/null || true
+          wait "$inhibitor_pid" 2>/dev/null || true
+        fi
+        inhibitor_pid=""
+      }
+      trap cleanup EXIT INT TERM
+
+      sync_state() {
+        if systemd-inhibit --list --json=short --no-pager 2>/dev/null \
+            | grep -q '"who":"noctalia"[^}]*"what":"idle"[^}]*"why":"Caffeine"'; then
+          if [ -z "$inhibitor_pid" ] || ! kill -0 "$inhibitor_pid" 2>/dev/null; then
+            systemd-inhibit \
+              --what=handle-lid-switch:sleep \
+              --who="Noctalia Caffeine (Lid)" \
+              --why="Keep awake on lid close while Caffeine is active" \
+              --mode=block \
+              sleep infinity &
+            inhibitor_pid=$!
+          fi
+        else
+          cleanup
+        fi
+      }
+
+      sync_state
+      # Event-driven watch on systemd-logind BlockInhibited property (0% CPU while idle).
+      busctl monitor --system \
+        --match "type='signal',sender='org.freedesktop.login1',path='/org/freedesktop/login1',interface='org.freedesktop.DBus.Properties',member='PropertiesChanged'" \
+        2>/dev/null | while IFS= read -r line; do
+          case "$line" in
+            *BlockInhibited*) sync_state ;;
+          esac
+        done
+    '';
+  };
+
   mpvConfig = pkgs.writeText "mpv.conf" (
     if config.my.isAurora then
       ''
@@ -106,6 +157,22 @@ in
 
     # Ensure basic desktop utilities & services exist on non-Aurora hosts too.
     services.udisks2.enable = lib.mkDefault true;
+
+    # Event-driven bridge: makes Noctalia Caffeine also prevent lid-close suspend.
+    systemd.user.services.noctalia-caffeine-lid = {
+      description = "Inhibit lid-close suspend while Noctalia Caffeine is active";
+      partOf = [ "graphical-session.target" ];
+      after = [
+        "graphical-session.target"
+        "noctalia.service"
+      ];
+      wantedBy = [ "graphical-session.target" ];
+      serviceConfig = {
+        ExecStart = "${noctaliaCaffeineLid}/bin/noctalia-caffeine-lid";
+        Restart = "on-failure";
+        RestartSec = 3;
+      };
+    };
 
     environment.systemPackages =
       (with pkgs; [

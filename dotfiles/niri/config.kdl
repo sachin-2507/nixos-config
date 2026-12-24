@@ -173,6 +173,8 @@ binds {
     Alt+Print hotkey-overlay-title="Screenshot Window" { spawn "noctalia" "msg" "screenshot-window"; }
 
     // --- Hardware, Audio & Media Keys ---
+    // Niri claims handle-power-key from logind, so bind short press to lock (macOS-style).
+    XF86PowerOff allow-when-locked=true repeat=false hotkey-overlay-title="Lock Screen (Power Button)" { spawn "noctalia" "msg" "session" "lock"; }
     XF86AudioRaiseVolume allow-when-locked=true { spawn "noctalia" "msg" "volume-up"; }
     XF86AudioLowerVolume allow-when-locked=true { spawn "noctalia" "msg" "volume-down"; }
     XF86AudioMute allow-when-locked=true { spawn "noctalia" "msg" "volume-mute"; }

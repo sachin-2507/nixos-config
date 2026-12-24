@@ -96,12 +96,14 @@ in
   services.automatic-timezoned.enable = true;
 
   # macOS-style power button & lid behavior (works natively with Noctalia lockscreen).
+  # LidSwitchIgnoreInhibited=no allows Caffeine to keep the laptop awake on lid close.
   services.logind.settings.Login = {
     HandlePowerKey = "lock";
     HandlePowerKeyLongPress = "poweroff";
     HandleLidSwitch = "suspend";
     HandleLidSwitchExternalPower = "suspend";
     HandleLidSwitchDocked = "ignore";
+    LidSwitchIgnoreInhibited = "no";
   };
 
   # Keep the system lean: drop offline NixOS HTML manual and duplicate `nano` (we use `helix`).

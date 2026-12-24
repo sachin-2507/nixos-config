@@ -225,10 +225,16 @@ custom_palette = "Obsidian"
 terminal_colors = "standard"
 sync_color_scheme = true
 
+[hooks]
+started = [ "noctalia msg templates-apply" ]
+
 [wallpaper]
 enabled = true
 directory = "~/.config/noctalia/wallpapers"
 fill_mode = "crop"
+
+[wallpaper.default]
+path = "~/.config/noctalia/wallpapers/obsidian.jpg"
 
 [theme.templates]
 enable_builtin_templates = true
