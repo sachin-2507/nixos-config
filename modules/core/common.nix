@@ -162,6 +162,10 @@ let
       # Build and activate local config changes permanently
       switch:
           sudo nixos-rebuild switch --flake ${flakeDir}#${hostName}
+          systemd-tmpfiles --user --create
+    ''
+    + lib.optionalString hasNoctalia "    @if systemctl --user is-active --quiet noctalia; then systemctl --user restart noctalia; fi\n"
+    + ''
 
       # Roll back to the previous NixOS generation
       rollback:
@@ -169,11 +173,11 @@ let
 
       # First-time interactive machine setup (Touch ID, Tailscale, gh, Atuin)
       onboard:
-          ${onboardScript}/bin/nixos-onboard
+          @${onboardScript}/bin/nixos-onboard
 
       # Show one-screen system, service, Tailscale, power & SSH agent status
       status:
-          ${statusScript}/bin/nixos-status
+          @${statusScript}/bin/nixos-status
 
       # Safely clean old Nix generations (keeping last 5 / 7 days)${lib.optionalString hasFlatpak " and unused Flatpaks"}
       clean:
@@ -207,7 +211,8 @@ let
 
           # Set macOS as the one-time boot target for the next reboot
           boot-macos:
-              sudo aurora-bless --set-boot-macos --next
+              sudo aurora-bless --set-boot-macos --next --yes
+              sudo aurora-bless --get-boot --next
 
           # Quick Apple Silicon hardware & power check
           check-hw:

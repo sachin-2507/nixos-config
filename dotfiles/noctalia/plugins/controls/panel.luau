@@ -1002,9 +1002,15 @@ function onOpenSettings()
 end
 
 function onBootMacOS()
-  noctalia.runAsync({ "pkexec", "aurora-bless", "--set-boot-macos", "--next" }, function(res)
+  noctalia.runAsync({ "pkexec", "aurora-bless", "--set-boot-macos", "--next", "--yes" }, function(res)
     if res.exitCode == 0 then
       noctalia.notify("Boot Target Updated", "Next reboot will start macOS once.")
+    elseif res.exitCode ~= 126 then
+      local msg = noctalia.string.trim(if (res.stderr or "") ~= "" then res.stderr else (res.stdout or ""))
+      if msg == "" then
+        msg = "Failed to set macOS as next boot target."
+      end
+      noctalia.notifyError("Boot macOS Failed", msg)
     end
   end)
 end
