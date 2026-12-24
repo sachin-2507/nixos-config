@@ -2,21 +2,22 @@
 
 A modular, multi-host, multi-user, multi-architecture NixOS flake designed for **Aurora Silicon NixOS** (Apple Silicon Macs, `aarch64-linux`) and standard Linux machines (`x86_64-linux` / `aarch64-linux`).
 
-Built around a cohesive, **zero-Qt, pure-Wayland desktop** (**Niri** + **Noctalia v5** + **COSMIC Rust apps**) with unified dynamic theming (**Obsidian** palette syncing live across Shell, Login Greeter, Niri, COSMIC apps & terminal, GTK3/4, Helix, and `btop`), full Bazzite-style ergonomics (`just`, rootless Podman/Distrobox, declarative Flathub/Flatpak sync, native Steam/GameMode/Gamescope gaming)—without Home Manager or external flake bloat.
+Built around a cohesive, **zero-Qt, pure-Wayland desktop** (**Niri** + **Noctalia v5** + **COSMIC Rust apps**) with unified dynamic theming (**Obsidian** palette syncing live across Shell, Login Greeter, Niri, COSMIC apps & terminal, GTK3/4, Helix, and `btop`), a native **System Controls** Luau panel (Auto-Brightness, True Tone, Top Bar, Bottom Dock, Lid Close, Idle Sleep, Boot macOS Next), and full Bazzite-style ergonomics (`just`, rootless Podman/Distrobox, declarative Flathub/Flatpak sync, native Steam/GameMode/Gamescope gaming)—without Home Manager or external flake bloat.
 
 ---
 
 ## Highlights
 
 - **Pure-Wayland, Zero-Qt, Cohesive Desktop:**
-  - **Compositor:** [Niri](https://github.com/niri-wm/niri) (`26.04` + upstream `#4629` DRM `CTM` Night Light patch on Apple Silicon) — scrollable tiling with 1:1 trackpad gestures, 120 Hz ProMotion VRR, HiDPI, smart per-app window widths, and on-demand `xwayland-satellite` (only active when X11 apps like Steam run).
-  - **Shell & Login:** [Noctalia v5](https://noctalia.dev/) (`5.8.0`, pure C++/Cairo/Wayland) + `noctalia-greeter` on `greetd` — fullscreen-safe smart auto-hide Obsidian `37px` top bar (click around the notch or press `Mod+Shift+B` to pin/unpin), macOS-style floating bottom dock with magnification & app launcher, Touch ID + blurred-desktop lockscreen + keyring unlock, macOS power button (lock) & lid-close (deep sleep), auto-synced greeter, automatic timezone, native polkit agent, MRU carousel window switcher, and `apple-clpc` power profiles.
-  - **Apple Silicon Ambient Display:** Lightweight zero-dependency `aurora-ambient` user daemon driving macOS-style adaptive **Auto-Brightness** (respects F1/F2 manual offsets and re-engages smoothly) + subtle **True Tone** (via `aop-sensors-als` → Noctalia → Niri hardware DRM `CTM`), yielding automatically to Noctalia Night Light.
-  - **Unified Live Theme Engine:** Custom **Obsidian** palette (`#111114` neutral dark surface + `#8ab4f8` sapphire accent) wired through Noctalia's built-in and custom user templates so switching palettes or wallpaper colors in Noctalia Settings automatically re-themes **Niri**, **COSMIC UI & Terminal**, **GTK3/GTK4 (`adw-gtk3`)**, **Helix**, **btop**, and **Noctalia Greeter** together.
-  - **Core Apps:** Pure Rust/Iced COSMIC apps (`cosmic-term` borderless with `Adwaita Mono`, `cosmic-files`, `cosmic-edit`, `cosmic-store` — evaluated from Aurora's unoverlaid `nixpkgs` so they stay 100% cached on `cache.nixos.org`), plus pure native Wayland `imv`, `mpv` (hardware AVD VA-API), and `helix`.
-- **100% Aurora Silicon Safe:** Preserves `sudo aurora-update`, GRUB/Stage 2 trial updates, Aurora's binary cache, Apple Silicon kernel, Mesa/Vulkan, AVD VA-API hardware decode/encode, `speakerguardd-v2`, Touch ID/SEP, `aurora-flatpak-gl`, and `aurora-power-budget`.
-- **Zero Manual Copy on Fresh Machines:** Packages, services, `~/justfile`, XDG default apps (`mimeapps.list`), all dotfiles/templates (via `systemd.user.tmpfiles`), and Flathub + Flatpaks are provisioned automatically on `nixos-rebuild switch`.
-- **Multi-Host & Multi-User Ready:** One-to-one naming (`hosts/<name>/` == hostname == `nixosConfigurations.<name>`), architecture-aware modules, and zero hardcoded usernames inside `modules/`.
+  - **Compositor:** [Niri](https://github.com/niri-wm/niri) (`26.04` + automatic upstream `#4629` DRM `CTM` Night Light patch on Apple Silicon) — scrollable tiling with 1:1 trackpad gestures, ProMotion VRR, HiDPI, per-output notch struts on MacBooks, smart per-app widths, and on-demand `xwayland-satellite`.
+  - **Shell & Login:** [Noctalia v5](https://noctalia.dev/) (pure C++/Cairo/Wayland) + `noctalia-greeter` on `greetd` — composable config generated directly from `my.*` options (37px notch-blending bar on MacBooks or 34px centered-clock bar on standard monitors, smart auto-hide bottom dock with app launcher & auto-filtered pinned apps, Touch ID + blurred-desktop lockscreen, auto-synced greeter, automatic timezone, native polkit agent, MRU carousel window switcher).
+  - **Native System Controls Plugin (`aurora/controls`):** Hardware-adaptive Noctalia v5 Luau panel (`Mod+Shift+M` or right-click top bar/notch) offering live toggles for **Auto-Brightness** (with F1/F2 offset reset) + **True Tone** + live ALS telemetry *(Apple Silicon)*, **Top Bar** & **Bottom Dock** visibility (`Smart Auto-Hide` / `Always Visible` / `Hidden`), **Lid Close** (`Caffeine Guard` / `Always Suspend` / `Stay Awake` via standard `systemd-inhibit`) *(laptops)*, **Idle Sleep** (`15 min` / `30 min` / `1 hour` / `Never`), **Noctalia Settings**, and **Boot macOS Next** *(Aurora Macs)*.
+  - **Unified Live Theme Engine:** Custom **Obsidian** palette (`#111114` surface + `#8ab4f8` sapphire accent) synced live across **Niri**, **COSMIC UI & Terminal**, **GTK3/GTK4 (`adw-gtk3`)**, **Helix**, **btop**, and **Noctalia Greeter**.
+  - **Core Apps:** Pure Rust/Iced COSMIC apps (`cosmic-term`, `cosmic-files`, `cosmic-edit`, `cosmic-store` — 100% cached from `cache.nixos.org`), plus pure native Wayland `imv`, `mpv` (AVD VA-API on Apple Silicon, `auto-safe` on Linux), and `helix`.
+- **Truly Modular Across Macs & Linux PCs:**
+  - **Aurora Silicon Macs:** Preserves `sudo aurora-update`, GRUB/Stage 2 trial updates, binary caches, Apple Silicon kernel, Mesa/Vulkan, AVD VA-API, `speakerguardd-v2`, Touch ID/SEP, and `aurora-flatpak-gl`.
+  - **Standard Linux (`x86_64-linux` / `aarch64-linux`):** `modules/core/workstation.nix` automatically wires PipeWire, NetworkManager, Bluetooth, `hardware.graphics`, Firefox, `power-profiles-daemon`, `zramSwap`, `printing`, `udisks2`, and `fwupd` with `lib.mkDefault` so any Linux laptop or desktop boots fully functional out of the box.
+- **Zero Manual Copy on Fresh Machines:** Packages, services, `~/justfile`, XDG MIME defaults, dotfiles, plugins, templates, wallpaper, and Flathub/Flatpaks are provisioned automatically on `nixos-rebuild switch`.
 
 ---
 
@@ -24,39 +25,74 @@ Built around a cohesive, **zero-Qt, pure-Wayland desktop** (**Niri** + **Noctali
 
 ```text
 nixos-config/
-├── flake.nix                  # Entry point with mkAuroraHost & mkLinuxHost helpers
-├── flake.lock                 # Single pinned lockfile (Aurora + nixpkgs)
+├── flake.nix                      # Entry point with mkAuroraHost & mkLinuxHost helpers
+├── flake.lock                     # Single pinned lockfile (Aurora + nixpkgs)
 ├── hosts/
-│   └── macbook-pro-m5/        # 14-inch MacBook Pro M5 (Mac17,2 / J704)
-│       ├── machine.nix        # Hardware UUIDs from Aurora installer
-│       ├── default.nix        # Feature toggles (my.*)
-│       └── niri.kdl           # Per-host output (eDP-1 3024x1964@120 VRR scale 2)
+│   ├── macbook-pro-m5/            # 14-inch MacBook Pro M5 (Mac17,2 / J704)
+│   │   ├── machine.nix            # Hardware UUIDs from Aurora installer
+│   │   ├── default.nix            # Feature toggles (my.*)
+│   │   └── niri.kdl               # Per-host output (eDP-1 3024x1964@120 VRR + 37px notch strut)
+│   └── examples/                  # Ready-to-copy host templates
+│       ├── aurora-mac-mini/       # Apple Silicon desktop (no notch, no lid/ALS)
+│       ├── linux-laptop/          # Standard x86_64/ARM64 Linux laptop
+│       └── linux-desktop/         # Standard x86_64 Linux desktop PC + example niri.kdl
 ├── users/
-│   └── iitzrohan.nix          # User account, groups, rootless subuid/subgid
+│   ├── iitzrohan.nix              # User account, groups, rootless subuid/subgid
+│   └── example.nix                # Ready-to-copy user template
 ├── modules/
-│   ├── options.nix            # Central `my.*` option declarations
+│   ├── options.nix                # Central `my.*` option declarations
 │   ├── core/
-│   │   ├── common.nix         # Base CLI, fonts, git safe.directory, nh, generated ~/justfile
-│   │   ├── aurora.nix         # Aurora minimal restoration, aurora.update.flake, cec=false
-│   │   └── flatpak.nix        # Declarative Flathub remote + Flatpak app sync
+│   │   ├── common.nix             # Base CLI, fonts, timezone, logind, nh, generated ~/justfile
+│   │   ├── workstation.nix        # Cross-platform desktop plumbing (PipeWire, NM, BT, Firefox, zram)
+│   │   ├── aurora.nix             # Aurora minimal profile, aurora.update.flake, cec=false
+│   │   ├── aurora-ambient.nix     # Apple Silicon ALS auto-brightness & True Tone + ambient.kdl
+│   │   └── flatpak.nix            # Declarative Flathub remote + Flatpak app sync
 │   ├── desktop/
-│   │   └── niri-noctalia.nix  # Niri + Noctalia v5 + Greeter + COSMIC apps + dotfiles
+│   │   ├── niri-noctalia.nix      # Niri + Noctalia v5 + Greeter + COSMIC apps + 3-mode lid guard
+│   │   ├── noctalia-config.nix    # Single-source composable Noctalia TOML generator
+│   │   └── niri-v26.04-apple-ctm.patch # Backport of niri#4629 CTM fallback for appledrm
 │   └── profiles/
-│       ├── antigravity.nix    # Arch-aware Google Antigravity App + Wayland HiDPI
-│       ├── gaming.nix         # Arch-aware Steam + GameMode + Gamescope + MangoHud
-│       └── containers.nix     # Rootless Podman (Docker compat) + Distrobox + podman-tui
+│       ├── antigravity.nix        # Arch-aware Google Antigravity App + Wayland HiDPI
+│       ├── gaming.nix             # Arch-aware Steam + GameMode + Gamescope + MangoHud
+│       └── containers.nix         # Rootless Podman (Docker compat) + Distrobox + podman-tui
 └── dotfiles/
-    ├── niri/config.kdl        # Shared Niri config (includes host.kdl, noctalia.kdl, local.kdl)
+    ├── niri/config.kdl            # Shared Niri config (includes host.kdl, ambient.kdl, noctalia.kdl, local.kdl)
     ├── noctalia/
-    │   ├── config-notch.toml  # 37px notch-blending bar (MacBooks)
-    │   ├── config-standard.toml # Standard centered-clock bar (non-notched displays)
     │   ├── palettes/Obsidian.json # Neutral Obsidian dark + light Material 3 palette
-    │   └── templates/cosmic/  # Native Noctalia user templates for live COSMIC UI & Term sync
-    ├── cosmic/                # Fonts, compact tiling headerbars, borderless COSMIC Term defaults
-    ├── helix/config.toml      # Writable seed config (uses Noctalia live theme)
-    ├── btop/btop.conf         # Writable seed config (uses Noctalia live theme)
-    └── xdg/mimeapps.list      # Declarative default applications
+    │   ├── wallpapers/obsidian.jpg# Default Obsidian dark glass wallpaper
+    │   ├── plugins/controls/      # Native Luau `aurora/controls` System Controls plugin
+    │   └── templates/cosmic/      # Native Noctalia user templates for live COSMIC UI & Term sync
+    ├── cosmic/                    # Fonts, compact tiling headerbars, borderless COSMIC Term defaults
+    ├── helix/config.toml          # Writable seed config (uses Noctalia live theme)
+    ├── btop/btop.conf             # Writable seed config (uses Noctalia live theme)
+    └── xdg/                       # Declarative default applications & launcher cleanup
 ```
+
+---
+
+## Modular Host Options (`my.*`)
+
+Every host declares only the features it wants inside `hosts/<name>/default.nix`:
+
+| Option | Type / Default | Purpose |
+| :--- | :--- | :--- |
+| `my.hardware.laptop` | `bool` (`false`) | Enables laptop lid `logind` rules, battery bar widget, and 3-mode **Lid Close** guard |
+| `my.hardware.powerKey` | `"lock" \| "suspend" \| "poweroff" \| "ignore"` | Short power-button action (defaults to `"lock"` on laptops, `"poweroff"` on desktops) |
+| `my.hardware.lidSwitch` | `"suspend" \| "ignore" \| "lock" \| "poweroff"` | Default lid-close action on battery (runtime-overridable in System Controls) |
+| `my.timezone.auto` | `bool` (`true`) | Automatic timezone via `geoclue2` + `systemd-timedated` |
+| `my.desktop.niriNoctalia.enable` | `bool` (`false`) | Enables Niri + Noctalia v5 + Greeter + COSMIC apps + workstation plumbing |
+| `my.desktop.niriNoctalia.notchBar` | `bool` (`false`) | 37px empty-center notch bar + bottom OSDs (vs 34px centered-clock bar + top OSDs) |
+| `my.desktop.niriNoctalia.barMode` | `"smart" \| "always" \| "hidden"` (`"smart"`) | Default Top Bar visibility mode |
+| `my.desktop.niriNoctalia.dockMode` | `"smart" \| "always" \| "hidden"` (`"smart"`) | Default Bottom Dock visibility mode |
+| `my.desktop.niriNoctalia.dockPinned` | `null \| [str]` (`null`) | Custom dock app IDs (`null` auto-includes only enabled apps: Firefox, Antigravity, COSMIC, Steam) |
+| `my.desktop.niriNoctalia.palette` | `str` (`"Obsidian"`) | Default Noctalia custom palette |
+| `my.desktop.niriNoctalia.wallpaper` | `path` (`obsidian.jpg`) | Default wallpaper synced to desktop & greeter |
+| `my.desktop.niriNoctalia.hostNiriConfig` | `null \| path` (`null`) | Per-host Niri outputs/struts file (`~/.config/niri/host.kdl`) |
+| `my.ambientDisplay.enable` | `bool` (`false`) | Apple Silicon ALS Auto-Brightness, True Tone (`CTM`), and `Mod+Shift+T` shortcut |
+| `my.flatpak.enable` / `.apps` | `bool` / `[str]` | Flathub remote + automatic system Flatpak app installation |
+| `my.antigravity.enable` | `bool` (`false`) | Google Antigravity desktop app + native Wayland HiDPI |
+| `my.gaming.enable` | `bool` (`false`) | Steam + GameMode + Gamescope (WSI on `x86_64`) + MangoHud + GPU tools |
+| `my.containers.enable` | `bool` (`false`) | Rootless Podman (Docker compat), Distrobox, `podman-tui`, auto `podman` group |
 
 ---
 
@@ -70,78 +106,62 @@ nixos-config/
    git clone <your-repo-url> ~/nixos-config
    cd ~/nixos-config
    ```
-3. Copy this Mac's installer-generated `machine.nix` (contains your disk UUIDs):
+3. Copy your Mac's installer-generated `machine.nix` (contains disk UUIDs):
    ```bash
    cp /etc/nixos/machine.nix hosts/macbook-pro-m5/machine.nix
    ```
-4. *(If forking for yourself)* Rename `users/iitzrohan.nix` → `users/<your-username>.nix`, update the username & description inside it, and update `users = [ "<your-username>" ];` in `flake.nix`.
-5. Stage any new/modified files (Nix flakes read Git-tracked files):
+   *(For a Mac Mini / Mac Studio, copy `hosts/examples/aurora-mac-mini/` to `hosts/<your-host>/`, place `machine.nix` inside it, and register it with `mkAuroraHost` in `flake.nix`.)*
+4. *(If forking)* Copy `users/example.nix` → `users/<your-username>.nix`, update the username & description, and set `users = [ "<your-username>" ];` in `flake.nix`.
+5. Stage and apply:
    ```bash
    git add -A
-   ```
-6. Validate first, then switch permanently:
-   ```bash
    sudo nixos-rebuild test --flake ~/nixos-config#macbook-pro-m5
    sudo nixos-rebuild switch --flake ~/nixos-config#macbook-pro-m5
    ```
-7. Reboot once—your Obsidian wallpaper, palette, Niri/COSMIC/GTK/Helix/btop themes, and Noctalia Greeter all provision automatically on first login. Enroll Touch ID anytime with `fprintd-enroll`.
+6. Reboot once—your wallpaper, palette, themes, System Controls plugin, and Noctalia Greeter all provision automatically. Enroll Touch ID anytime with `fprintd-enroll`.
 
-### 2. Adding a New Host (e.g., an `x86_64-linux` PC)
+### 2. Adding a Standard Linux PC or Laptop (`x86_64-linux` / `aarch64-linux`)
 
-1. Create `hosts/desktop/` with:
-   - `hardware-configuration.nix` (generated by `nixos-generate-config`)
-   - `niri.kdl` (your monitor resolution/scale/layout)
-   - `default.nix`:
-     ```nix
-     { ... }:
-     {
-       my = {
-         desktop.niriNoctalia = {
-           enable = true;
-           notchBar = false; # Standard centered clock bar
-           hostNiriConfig = ./niri.kdl;
-         };
-         flatpak.enable = true;
-         antigravity.enable = true;
-         gaming.enable = true;
-         containers.enable = true;
-       };
-     }
-     ```
-2. Register it in `flake.nix`:
+1. Copy a starter template:
+   ```bash
+   cp -r hosts/examples/linux-desktop hosts/my-pc   # or linux-laptop
+   cp /etc/nixos/hardware-configuration.nix hosts/my-pc/hardware-configuration.nix
+   ```
+2. Edit `hosts/my-pc/default.nix` (and `niri.kdl` if customizing displays) to toggle your desired `my.*` options.
+3. Register it in `flake.nix`:
    ```nix
-   desktop = mkLinuxHost {
-     hostName = "desktop";
+   my-pc = mkLinuxHost {
+     hostName = "my-pc";
      system = "x86_64-linux";
      users = [ "youruser" ];
    };
    ```
-3. `git add hosts/desktop flake.nix && sudo nixos-rebuild switch --flake ~/nixos-config#desktop`.
+4. `git add hosts/my-pc flake.nix && sudo nixos-rebuild switch --flake ~/nixos-config#my-pc`.
 
 ### 3. Adding Another User
 
-1. Copy `users/iitzrohan.nix` → `users/<name>.nix` and update the username and `description`.
+1. Copy `users/example.nix` → `users/<name>.nix` and update the username, `description`, and any per-user `packages`.
 2. Add `"<name>"` to that host's `users = [ ... ]` list in `flake.nix`.
 3. `git add users/<name>.nix flake.nix && just switch`.
 
-Every user in `users` automatically receives rootless Podman access (when `my.containers.enable = true`), `noctalia-greeter` theme sync, `~/justfile`, XDG MIME defaults, and all shared dotfiles.
+Every user in `users` automatically receives `podman` access (if `my.containers.enable`), `networkmanager` access (on standard Linux), `noctalia-greeter` sync, `~/justfile`, XDG MIME defaults, and all shared dotfiles.
 
 ---
 
 ## Day-to-Day Workflow (`just`)
 
-`~/justfile` is generated automatically per host:
+`~/justfile` is generated per host and automatically omits Flatpak / battery / macOS commands when not applicable:
 
 | Command | What It Does |
 | :--- | :--- |
 | `just test` | Test local edits without touching GRUB / Stage 2 |
 | `just switch` | Build and permanently activate local edits |
-| `just update` | Run `sudo aurora-update` (on Macs) or flake update (on PCs) + `flatpak update` |
+| `just update` | Run `sudo aurora-update` (on Macs) or flake update + switch (on PCs), plus `flatpak update` if enabled |
 | `just rollback` | Roll back to the previous NixOS generation |
-| `just clean` | Safely prune old Nix generations (keeps last 5 / 7 days) + unused Flatpaks |
+| `just clean` | Prune old Nix generations (keeps last 5 / 7 days) + unused Flatpaks if enabled |
 | `just diff` | Show `git status` and `git diff` in `~/nixos-config` |
-| `just boot-macos` | *(Macs only)* One-time boot into macOS on next restart |
-| `just check-hw` | *(Macs only)* Check power profile, deep sleep, battery thresholds, and AVD VA-API |
+| `just boot-macos` | *(Aurora Macs only)* One-time boot into macOS on next restart |
+| `just check-hw` | *(Aurora Macs only)* Check power profile, deep sleep, battery thresholds *(laptops)*, and AVD VA-API |
 
 ---
 
@@ -156,14 +176,13 @@ Every user in `users` automatically receives rootless Podman access (when `my.co
 | `Mod+Tab` / `Alt+Tab` | MRU Visual Window Switcher (`Shift` for reverse) |
 | `Mod+Return` / `Mod+T` | COSMIC Terminal *(borderless; `Ctrl+Shift+T` tabs, `Ctrl+Shift+,` settings)* |
 | `Mod+E` / `Mod+B` / `Mod+A` | COSMIC Files / Firefox / Antigravity |
-| `Mod+S` / `Mod+V` / `Mod+N` | Control Center / Clipboard History / Notifications |
-| `Mod+Shift+,` | Noctalia Settings |
+| `Mod+S` *(or left-click top bar / notch)* | **Control Center** Home |
+| `Mod+Shift+M` *(or right-click top bar / notch)* | Native **System Controls** Panel (Ambient, Top Bar, Bottom Dock, Lid Close, Idle Sleep) |
+| `Mod+V` / `Mod+N` / `Mod+Shift+,` | Clipboard History / Notifications / Noctalia Settings |
 | `Mod+Shift+3` / `4` / `5` | Fullscreen / Region (`Mod+Shift+S`, `Print`) / Annotate Screenshot |
 | `Mod+Shift+C` / `I` / `D` (`F6`) / `P` | Color Picker / Caffeine / Do Not Disturb / Cycle Power Profile |
-| `Mod+Shift+M` *(or right-click notch)* | Open Native **System Controls** Panel (True Tone, Auto-Brightness, Top Bar, Bottom Dock, Lid-Guard) |
-| `Mod+S` *(or left-click notch)* | Open **Control Center** Home |
 | `Mod+Shift+B` | Toggle Top Bar Visibility |
-| `Mod+Shift+T` | *(Macs)* Toggle Ambient Auto-Brightness & True Tone |
+| `Mod+Shift+T` | *(When `ambientDisplay.enable = true`)* Toggle Auto-Brightness & True Tone |
 | `Mod+Q` | Close Window |
 | `Mod+H/J/K/L` or Arrows | Focus Column / Window (`Mod+Ctrl+...` to move) |
 | `Mod+R` / `Mod+F` / `Mod+Shift+F` | Cycle Column Width / Maximize Column / Fullscreen |

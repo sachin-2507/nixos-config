@@ -256,6 +256,12 @@ let
       fi
     '';
   };
+  ambientNiriBind = pkgs.writeText "ambient.kdl" ''
+    // Apple Silicon ambient display shortcut (included by ~/.config/niri/config.kdl)
+    binds {
+        Mod+Shift+T hotkey-overlay-title="Toggle True Tone & Auto-Brightness" { spawn "aurora-ambient-toggle"; }
+    }
+  '';
 in
 {
   config = lib.mkIf cfg.enable {
@@ -263,6 +269,15 @@ in
       auroraAmbient
       auroraAmbientToggle
     ];
+
+    systemd.user.tmpfiles.users = lib.mkIf config.my.desktop.niriNoctalia.enable (
+      lib.genAttrs config.my.users (_: {
+        rules = [
+          "d %h/.config/niri 0755 - - -"
+          "L+ %h/.config/niri/ambient.kdl - - - - ${ambientNiriBind}"
+        ];
+      })
+    );
 
     systemd.user.services.aurora-ambient = {
       description = "Apple Silicon Ambient Auto-Brightness & True Tone";

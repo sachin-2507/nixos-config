@@ -6,9 +6,10 @@
 // Note: xwayland-satellite launches on demand when an X11 app (e.g. Steam) starts.
 
 include optional=true "host.kdl"
+include optional=true "ambient.kdl"
 
 input {
-    // Let systemd-logind handle power key (HandlePowerKey=lock) instead of Niri suspending.
+    // Let systemd-logind handle power key according to my.hardware.powerKey instead of Niri suspending.
     disable-power-key-handling
 
     keyboard {
@@ -159,7 +160,6 @@ binds {
     // --- Quick Utilities ---
     Mod+Shift+M hotkey-overlay-title="System Controls Panel (Noctalia)" { spawn "noctalia" "msg" "panel-toggle" "aurora/controls:panel"; }
     Mod+Shift+B hotkey-overlay-title="Toggle Top Bar Visibility" { spawn "noctalia" "msg" "bar-toggle"; }
-    Mod+Shift+T hotkey-overlay-title="Toggle True Tone & Auto-Brightness" { spawn "aurora-ambient-toggle"; }
     Mod+Shift+C hotkey-overlay-title="Color Picker (Noctalia)" { spawn "noctalia" "msg" "color-pick"; }
     Mod+Shift+I hotkey-overlay-title="Toggle Caffeine / Keep Awake" { spawn "noctalia" "msg" "caffeine-toggle"; }
     Mod+Shift+D hotkey-overlay-title="Toggle Do Not Disturb" { spawn "noctalia" "msg" "notification-dnd-toggle"; }

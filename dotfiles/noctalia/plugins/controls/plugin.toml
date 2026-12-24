@@ -7,7 +7,7 @@ license = "MIT"
 dependencies = []
 tags = ["system", "controls"]
 icon = "adjustments-horizontal"
-description = "Native runtime toggles for Auto-Brightness, True Tone, Top Bar, Bottom Dock, and Caffeine Lid-Guard."
+description = "Native runtime toggles for Auto-Brightness, True Tone, Top Bar, Bottom Dock, Lid Close, and Idle Sleep."
 
 [[shortcut]]
 id = "true_tone"
@@ -21,6 +21,6 @@ entry = "shortcut-panel.luau"
 id = "panel"
 entry = "panel.luau"
 width = 460
-height = 615
+height = 675
 placement = "floating"
 position = "center"

@@ -1,11 +1,12 @@
-# Imports all modular NixOS options, core modules, desktops, and profiles.
+# Imports all cross-platform NixOS options, core modules, desktops, and profiles.
 # Hosts enable features declaratively through `my.*` options.
+# (Aurora-specific options live in `./core/aurora.nix`, imported only by `mkAuroraHost`.)
 { ... }:
 {
   imports = [
     ./options.nix
     ./core/common.nix
-    ./core/aurora.nix
+    ./core/workstation.nix
     ./core/aurora-ambient.nix
     ./core/flatpak.nix
     ./desktop/niri-noctalia.nix

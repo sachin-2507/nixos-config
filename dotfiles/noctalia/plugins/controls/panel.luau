@@ -1,22 +1,26 @@
 --!nonstrict
 -- System Controls Panel: native Obsidian hub for runtime toggles & Apple Silicon telemetry.
+-- Auto-adapts to Apple Silicon Macs, Linux laptops, and Linux desktops at runtime.
 
 local STATE_DIR = "~/.local/state/aurora-controls"
 local AB_FILE = STATE_DIR .. "/auto_brightness"
 local TT_FILE = STATE_DIR .. "/true_tone"
-local LID_FILE = STATE_DIR .. "/caffeine_lid"
+local LID_MODE_FILE = STATE_DIR .. "/lid_mode"
+local LEGACY_LID_FILE = STATE_DIR .. "/caffeine_lid"
 local RESET_FILE = STATE_DIR .. "/reset_offset"
 
 local alsDir: string? = nil
 local blDir = "/sys/class/backlight/apple-panel-bl"
 local hasAls = false
+local hasBattery = false
 local hasAuroraBless = false
 
 local autoBrightness = true
 local trueTone = true
-local caffeineLid = true
 local barModeIndex = 0 -- 0 = Smart Auto-Hide, 1 = Always Visible, 2 = Hidden
 local dockModeIndex = 0 -- 0 = Smart Auto-Hide, 1 = Always Visible, 2 = Hidden
+local lidModeIndex = 0 -- 0 = Caffeine Guard, 1 = Always Suspend, 2 = Stay Awake
+local idleSleepIndex = 0 -- 0 = 15 min, 1 = 30 min, 2 = 1 hour, 3 = Never
 
 local luxText = "--"
 local ctText = "--"
@@ -24,6 +28,14 @@ local blText = "--"
 local closeButton = true
 
 local VISIBILITY_MODES = { "Smart Auto-Hide", "Always Visible", "Hidden" }
+local LID_MODES = { "Caffeine Guard", "Always Suspend", "Stay Awake" }
+local LID_MODE_KEYS = { "caffeine", "suspend", "ignore" }
+local LID_SUBTITLES = {
+  "Suspend on lid close unless Caffeine is active",
+  "Always suspend when closing the lid",
+  "Stay awake on lid close (clamshell / downloads)",
+}
+local IDLE_SLEEP_MODES = { "15 min", "30 min", "1 hour", "Never" }
 
 local function applyCommands(cmds: { { string } }, idx: number)
   if idx > #cmds then
@@ -36,9 +48,11 @@ end
 
 local function detectHardware()
   hasAuroraBless = noctalia.commandExists("aurora-bless")
-  local entries = noctalia.listDir("/sys/bus/iio/devices")
-  if entries ~= nil then
-    for _, name in entries do
+
+  -- Detect Apple Silicon ambient light + color temperature sensor & backlight
+  local iioEntries = noctalia.listDir("/sys/bus/iio/devices")
+  if iioEntries ~= nil then
+    for _, name in iioEntries do
       if string.sub(name, 1, 10) == "iio:device" then
         local devPath = "/sys/bus/iio/devices/" .. name
         local devName = noctalia.readFile(devPath .. "/name")
@@ -47,6 +61,18 @@ local function detectHardware()
           hasAls = noctalia.fileExists(blDir .. "/max_brightness")
           break
         end
+      end
+    end
+  end
+
+  -- Detect laptop form factor cross-platform (Apple Silicon macsmc-battery or ACPI BAT*)
+  local psyEntries = noctalia.listDir("/sys/class/power_supply")
+  if psyEntries ~= nil then
+    for _, name in psyEntries do
+      local psyType = noctalia.readFile("/sys/class/power_supply/" .. name .. "/type")
+      if psyType ~= nil and noctalia.string.trim(psyType) == "Battery" then
+        hasBattery = true
+        break
       end
     end
   end
@@ -72,10 +98,28 @@ local function writeFlag(path: string, val: boolean)
   noctalia.writeFile(path, if val then "1\n" else "0\n")
 end
 
+local function readLidModeIndex(): number
+  local raw = noctalia.readFile(LID_MODE_FILE)
+  if raw ~= nil then
+    local trimmed = noctalia.string.trim(raw)
+    if trimmed == "suspend" then
+      return 1
+    elseif trimmed == "ignore" then
+      return 2
+    elseif trimmed == "caffeine" then
+      return 0
+    end
+  end
+  if not readFlag(LEGACY_LID_FILE, true) then
+    return 1
+  end
+  return 0
+end
+
 local function refreshLiveState()
   autoBrightness = readFlag(AB_FILE, true)
   trueTone = readFlag(TT_FILE, true)
-  caffeineLid = readFlag(LID_FILE, true)
+  lidModeIndex = readLidModeIndex()
 
   local barEnabled = noctalia.getSetting("bar.default.enabled")
   local barSmart = noctalia.getSetting("bar.default.smart_auto_hide")
@@ -97,6 +141,18 @@ local function refreshLiveState()
     dockModeIndex = 1
   else
     dockModeIndex = 0
+  end
+
+  local idleEnabled = noctalia.getSetting("idle.behavior.lock-and-suspend.enabled")
+  local idleTimeout = tonumber(noctalia.getSetting("idle.behavior.lock-and-suspend.timeout") or 900) or 900
+  if idleEnabled == false then
+    idleSleepIndex = 3
+  elseif idleTimeout >= 3000 then
+    idleSleepIndex = 2
+  elseif idleTimeout >= 1500 then
+    idleSleepIndex = 1
+  else
+    idleSleepIndex = 0
   end
 
   if hasAls and alsDir ~= nil then
@@ -183,6 +239,35 @@ local function toggleRow(
   })
 end
 
+local function selectRow(
+  glyphName: string,
+  active: boolean,
+  title: string,
+  subtitle: string,
+  options: { string },
+  selectedIndex: number,
+  onChangeName: string
+)
+  return ui.row({ align = "center", gap = 10 }, {
+    ui.glyph({
+      name = glyphName,
+      size = 18,
+      color = if active then "primary" else "on_surface_variant",
+    }),
+    ui.column({ flexGrow = 1, gap = 2 }, {
+      ui.label({ text = title, fontSize = 13, fontWeight = "medium", color = "on_surface" }),
+      ui.label({ text = subtitle, fontSize = 11, color = "on_surface_variant" }),
+    }),
+    ui.select({
+      width = 148,
+      controlSize = "sm",
+      options = options,
+      selectedIndex = selectedIndex,
+      onChange = onChangeName,
+    }),
+  })
+end
+
 local function render()
   local headerItems: { UiNode } = {
     ui.row({ align = "center", gap = 8, flexGrow = 1 }, {
@@ -233,47 +318,53 @@ local function render()
   end
 
   table.insert(sections, card("Shell & Layout", {
-    ui.row({ align = "center", gap = 10 }, {
-      ui.glyph({ name = "layout-navbar", size = 18, color = if barModeIndex == 2 then "on_surface_variant" else "primary" }),
-      ui.column({ flexGrow = 1, gap = 2 }, {
-        ui.label({ text = "Top Bar", fontSize = 13, fontWeight = "medium", color = "on_surface" }),
-        ui.label({ text = "Top bar visibility mode", fontSize = 11, color = "on_surface_variant" }),
-      }),
-      ui.select({
-        width = 148,
-        controlSize = "sm",
-        options = VISIBILITY_MODES,
-        selectedIndex = barModeIndex,
-        onChange = "onBarModeChange",
-      }),
-    }),
+    selectRow(
+      "layout-navbar",
+      barModeIndex ~= 2,
+      "Top Bar",
+      "Top bar visibility mode",
+      VISIBILITY_MODES,
+      barModeIndex,
+      "onBarModeChange"
+    ),
     ui.separator({ thickness = 1, color = "outline_variant" }),
-    ui.row({ align = "center", gap = 10 }, {
-      ui.glyph({ name = "layout-bottombar", size = 18, color = if dockModeIndex == 2 then "on_surface_variant" else "primary" }),
-      ui.column({ flexGrow = 1, gap = 2 }, {
-        ui.label({ text = "Bottom Dock", fontSize = 13, fontWeight = "medium", color = "on_surface" }),
-        ui.label({ text = "Bottom dock visibility mode", fontSize = 11, color = "on_surface_variant" }),
-      }),
-      ui.select({
-        width = 148,
-        controlSize = "sm",
-        options = VISIBILITY_MODES,
-        selectedIndex = dockModeIndex,
-        onChange = "onDockModeChange",
-      }),
-    }),
-  }))
-
-  table.insert(sections, card("Power & Lid", {
-    toggleRow(
-      "coffee",
-      "Caffeine Lid-Guard",
-      "Stay awake on lid close while Caffeine is active",
-      caffeineLid,
-      "onToggleCaffeineLid",
-      nil
+    selectRow(
+      "layout-bottombar",
+      dockModeIndex ~= 2,
+      "Bottom Dock",
+      "Bottom dock visibility mode",
+      VISIBILITY_MODES,
+      dockModeIndex,
+      "onDockModeChange"
     ),
   }))
+
+  local powerRows: { UiNode } = {}
+  if hasBattery then
+    local lidGlyph = if lidModeIndex == 1 then "moon" else "coffee"
+    table.insert(powerRows, selectRow(
+      lidGlyph,
+      lidModeIndex ~= 1,
+      "Lid Close",
+      LID_SUBTITLES[lidModeIndex + 1] or LID_SUBTITLES[1],
+      LID_MODES,
+      lidModeIndex,
+      "onLidModeChange"
+    ))
+    table.insert(powerRows, ui.separator({ thickness = 1, color = "outline_variant" }))
+  end
+
+  table.insert(powerRows, selectRow(
+    "moon",
+    idleSleepIndex ~= 3,
+    "Idle Sleep",
+    if idleSleepIndex == 3 then "System stays awake while idle" else "Suspend automatically after inactivity",
+    IDLE_SLEEP_MODES,
+    idleSleepIndex,
+    "onIdleSleepChange"
+  ))
+
+  table.insert(sections, card(if hasBattery then "Power & Lid" else "Power & Sleep", powerRows))
 
   local footerButtons: { UiNode } = {
     ui.button({
@@ -317,7 +408,7 @@ end)
 function onOpen(_context)
   closeButton = noctalia.getSetting("shell.show_close_buttons") ~= false
   refreshLiveState()
-  panel.setWantsSecondTicks(true)
+  panel.setWantsSecondTicks(hasAls)
   render()
 end
 
@@ -404,13 +495,37 @@ function onDockModeChange(indexStr, _text)
   render()
 end
 
-function onToggleCaffeineLid(value)
-  caffeineLid = (value == "true")
-  writeFlag(LID_FILE, caffeineLid)
+function onLidModeChange(indexStr, _text)
+  local idx = tonumber(indexStr) or 0
+  lidModeIndex = idx
+  local key = LID_MODE_KEYS[idx + 1] or "caffeine"
+  noctalia.mkdirAll(STATE_DIR)
+  noctalia.writeFile(LID_MODE_FILE, key .. "\n")
   noctalia.runAsync({ "systemctl", "--user", "kill", "-s", "SIGUSR1", "noctalia-caffeine-lid.service" })
-  noctalia.osd.show("coffee", if caffeineLid then "Caffeine Lid-Guard On" else "Caffeine Lid-Guard Off", {
-    inactive = not caffeineLid,
+  local label = LID_MODES[idx + 1] or "Caffeine Guard"
+  noctalia.osd.show(if idx == 1 then "moon" else "coffee", "Lid Close: " .. label, {
+    inactive = (idx == 1),
   })
+  render()
+end
+
+function onIdleSleepChange(indexStr, _text)
+  local idx = tonumber(indexStr) or 0
+  idleSleepIndex = idx
+  if idx == 3 then
+    applyCommands({
+      { "noctalia", "msg", "config-set", "idle.behavior.lock-and-suspend.enabled", "false" },
+    }, 1)
+    noctalia.osd.show("moon", "Idle Sleep: Never", { inactive = true })
+  else
+    local secs = if idx == 1 then "1800.0" elseif idx == 2 then "3600.0" else "900.0"
+    local label = IDLE_SLEEP_MODES[idx + 1] or "15 min"
+    applyCommands({
+      { "noctalia", "msg", "config-set", "idle.behavior.lock-and-suspend.enabled", "true" },
+      { "noctalia", "msg", "config-set", "idle.behavior.lock-and-suspend.timeout", secs },
+    }, 1)
+    noctalia.osd.show("moon", "Idle Sleep: " .. label)
+  end
   render()
 end
 

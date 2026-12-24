@@ -3,9 +3,19 @@
 { ... }:
 {
   my = {
+    hardware = {
+      laptop = true;
+      powerKey = "lock";
+      lidSwitch = "suspend";
+      lidSwitchExternalPower = "suspend";
+      lidSwitchDocked = "ignore";
+    };
+
     desktop.niriNoctalia = {
       enable = true;
       notchBar = true;
+      barMode = "smart";
+      dockMode = "smart";
       hostNiriConfig = ./niri.kdl;
     };
 

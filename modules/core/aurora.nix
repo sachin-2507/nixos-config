@@ -1,4 +1,4 @@
-# Aurora Silicon NixOS integration & minimal-profile desktop defaults.
+# Aurora Silicon NixOS integration (Apple Silicon Macs only).
 { config, lib, ... }:
 let
   useMinimal = config.my.desktop.niriNoctalia.enable;
@@ -22,24 +22,7 @@ in
     # packages are pulled in, while preserving Aurora's Apple Silicon stack.
     aurora.desktop = lib.mkIf useMinimal (lib.mkForce "minimal");
 
-    # Explicitly keep Aurora's non-DE desktop conveniences under `minimal`.
-    programs.firefox.enable = lib.mkIf useMinimal (mkAuroraDefault true);
-    services.power-profiles-daemon.enable = lib.mkIf useMinimal (mkAuroraDefault true);
-    services.printing.enable = lib.mkIf useMinimal (mkAuroraDefault true);
-    services.udisks2.enable = lib.mkIf useMinimal (mkAuroraDefault true);
-    services.fwupd.enable = lib.mkIf useMinimal (mkAuroraDefault true);
-    boot.plymouth.enable = lib.mkIf useMinimal (mkAuroraDefault true);
+    # Keep Apple Center Stage / camera framing under Aurora `minimal`.
     aurora.cameraDenoise.framing.enable = lib.mkIf useMinimal (mkAuroraDefault true);
-
-    zramSwap = lib.mkIf (useMinimal && config.swapDevices == [ ]) {
-      enable = mkAuroraDefault true;
-      memoryPercent = mkAuroraDefault 100;
-      memoryMax = mkAuroraDefault (8 * 1024 * 1024 * 1024);
-    };
-
-    systemd.user.slices.app.sliceConfig = lib.mkIf useMinimal {
-      ManagedOOMMemoryPressure = mkAuroraDefault "kill";
-      ManagedOOMSwap = mkAuroraDefault "kill";
-    };
   };
 }

@@ -37,6 +37,7 @@
               nix.registry.nixpkgs.flake = lib.mkDefault nixpkgs;
             }
             ./modules
+            ./modules/core/aurora.nix
             ./hosts/${hostDir}/machine.nix
             ./hosts/${hostDir}
             {

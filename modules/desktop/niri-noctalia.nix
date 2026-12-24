@@ -1,6 +1,6 @@
 # Pure-Wayland Zero-Qt Desktop: Niri + Noctalia v5 + Noctalia Greeter + COSMIC Apps.
-# Deploys shared + per-host dotfiles, Obsidian palette, live COSMIC templates,
-# Helix/btop seeds, and XDG MIME defaults declaratively to every user in `my.users`.
+# Deploys shared + per-host dotfiles, composable Noctalia config, Obsidian palette,
+# live COSMIC templates, Helix/btop seeds, and XDG MIME defaults declaratively to `my.users`.
 {
   config,
   lib,
@@ -9,6 +9,9 @@
 }:
 let
   cfg = config.my.desktop.niriNoctalia;
+  isLaptop = config.my.hardware.laptop;
+  hasAmbient = config.my.ambientDisplay.enable;
+  wallpaperName = baseNameOf (toString cfg.wallpaper);
 
   # On Aurora hosts, evaluate standalone COSMIC Rust/Iced apps from the exact same
   # pinned nixpkgs without Aurora's hardware overlay so they fetch 100% pre-built
@@ -32,16 +35,50 @@ let
     else
       pkgs.niri;
 
-  noctaliaConfig =
-    if cfg.notchBar then
-      ../../dotfiles/noctalia/config-notch.toml
-    else
-      ../../dotfiles/noctalia/config-standard.toml;
+  noctaliaConfig = import ./noctalia-config.nix {
+    inherit config lib pkgs;
+  };
 
-  # Extend Noctalia's Caffeine toggle (which inhibits `idle`) to also inhibit
-  # `handle-lid-switch:sleep` so locking and closing the lid keeps the machine awake
-  # while Caffeine is ON (just like macOS Caffeinate / Amphetamine).
-  # Respects ~/.local/state/aurora-controls/caffeine_lid ("1" default / "0" disabled).
+  # Auto-size the native System Controls floating panel to match the cards shown on this host.
+  panelHeight =
+    290
+    + (if hasAmbient then 220 else 0)
+    + (if isLaptop then 165 else 105);
+
+  controlsPluginToml = pkgs.writeText "plugin.toml" ''
+    id = "aurora/controls"
+    name = "System Controls"
+    version = "1.0.0"
+    plugin_api = 43
+    author = "aurora"
+    license = "MIT"
+    dependencies = []
+    tags = ["system", "controls"]
+    icon = "adjustments-horizontal"
+    description = "Native runtime toggles for Auto-Brightness, True Tone, Top Bar, Bottom Dock, Lid Close, and Idle Sleep."
+
+    [[shortcut]]
+    id = "true_tone"
+    entry = "shortcut-truetone.luau"
+
+    [[shortcut]]
+    id = "panel_open"
+    entry = "shortcut-panel.luau"
+
+    [[panel]]
+    id = "panel"
+    entry = "panel.luau"
+    width = 460
+    height = ${toString panelHeight}
+    placement = "floating"
+    position = "center"
+  '';
+
+  # Event-driven 3-mode laptop lid-switch guard (standard systemd-inhibit, zero root):
+  #   ~/.local/state/aurora-controls/lid_mode:
+  #     "caffeine" (default) -> inhibit lid-close + sleep while Noctalia Caffeine is ON
+  #     "ignore"             -> always inhibit lid-close (clamshell / downloads stay awake)
+  #     "suspend"            -> never inhibit lid-close (always suspend on lid close)
   noctaliaCaffeineLid = pkgs.writeShellApplication {
     name = "noctalia-caffeine-lid";
     runtimeInputs = [
@@ -51,7 +88,10 @@ let
     ];
     text = ''
       inhibitor_pid=""
-      flag_file="''${XDG_STATE_HOME:-$HOME/.local/state}/aurora-controls/caffeine_lid"
+      inhibitor_scope=""
+      state_dir="''${XDG_STATE_HOME:-$HOME/.local/state}/aurora-controls"
+      mode_file="$state_dir/lid_mode"
+      legacy_file="$state_dir/caffeine_lid"
 
       cleanup() {
         if [ -n "$inhibitor_pid" ] && kill -0 "$inhibitor_pid" 2>/dev/null; then
@@ -59,20 +99,34 @@ let
           wait "$inhibitor_pid" 2>/dev/null || true
         fi
         inhibitor_pid=""
+        inhibitor_scope=""
       }
       trap cleanup EXIT INT TERM
 
-      lid_guard_enabled() {
-        if [ -r "$flag_file" ] && [ "$(tr -d '[:space:]' < "$flag_file")" = "0" ]; then
-          return 1
+      read_mode() {
+        if [ -r "$mode_file" ]; then
+          m="$(tr -d '[:space:]' < "$mode_file")"
+          case "$m" in
+            caffeine|suspend|ignore) echo "$m"; return ;;
+          esac
         fi
-        return 0
+        if [ -r "$legacy_file" ] && [ "$(tr -d '[:space:]' < "$legacy_file")" = "0" ]; then
+          echo "suspend"
+          return
+        fi
+        echo "caffeine"
       }
 
-      sync_state() {
-        if lid_guard_enabled && systemd-inhibit --list --json=short --no-pager 2>/dev/null \
-            | grep -q '"who":"noctalia"[^}]*"what":"idle"[^}]*"why":"Caffeine"'; then
-          if [ -z "$inhibitor_pid" ] || ! kill -0 "$inhibitor_pid" 2>/dev/null; then
+      set_scope() {
+        want="$1"
+        if [ "$want" = "$inhibitor_scope" ]; then
+          if [ -z "$want" ] || ( [ -n "$inhibitor_pid" ] && kill -0 "$inhibitor_pid" 2>/dev/null ); then
+            return
+          fi
+        fi
+        cleanup
+        case "$want" in
+          caffeine)
             systemd-inhibit \
               --what=handle-lid-switch:sleep \
               --who="Noctalia Caffeine (Lid)" \
@@ -80,10 +134,39 @@ let
               --mode=block \
               sleep infinity &
             inhibitor_pid=$!
-          fi
-        else
-          cleanup
-        fi
+            inhibitor_scope="caffeine"
+            ;;
+          lid)
+            systemd-inhibit \
+              --what=handle-lid-switch \
+              --who="Noctalia Lid-Guard" \
+              --why="Stay awake on lid close" \
+              --mode=block \
+              sleep infinity &
+            inhibitor_pid=$!
+            inhibitor_scope="lid"
+            ;;
+        esac
+      }
+
+      sync_state() {
+        mode="$(read_mode)"
+        case "$mode" in
+          ignore)
+            set_scope "lid"
+            ;;
+          suspend)
+            set_scope ""
+            ;;
+          *)
+            if systemd-inhibit --list --json=short --no-pager 2>/dev/null \
+                | grep -q '"who":"noctalia"[^}]*"what":"idle"[^}]*"why":"Caffeine"'; then
+              set_scope "caffeine"
+            else
+              set_scope ""
+            fi
+            ;;
+        esac
       }
 
       trap sync_state USR1
@@ -141,12 +224,9 @@ in
     # greetd substacks `login`, so Aurora's pam_aurora_touchid re-arm runs automatically.
     security.pam.services.greetd.enableGnomeKeyring = true;
 
-    # Ensure basic desktop utilities & services exist on non-Aurora hosts too.
-    services.udisks2.enable = lib.mkDefault true;
-
-    # Event-driven bridge: makes Noctalia Caffeine also prevent lid-close suspend.
-    systemd.user.services.noctalia-caffeine-lid = {
-      description = "Inhibit lid-close suspend while Noctalia Caffeine is active";
+    # Event-driven 3-mode laptop lid guard (only enabled on laptops).
+    systemd.user.services.noctalia-caffeine-lid = lib.mkIf isLaptop {
+      description = "Manage lid-close suspend inhibition for Noctalia (Caffeine Guard / Stay Awake)";
       partOf = [ "graphical-session.target" ];
       after = [
         "graphical-session.target"
@@ -192,10 +272,10 @@ in
         "d %h/.config/noctalia/palettes 0755 - - -"
         "L+ %h/.config/noctalia/palettes/Obsidian.json - - - - ${../../dotfiles/noctalia/palettes/Obsidian.json}"
         "d %h/.config/noctalia/wallpapers 0755 - - -"
-        "L+ %h/.config/noctalia/wallpapers/obsidian.jpg - - - - ${../../dotfiles/noctalia/wallpapers/obsidian.jpg}"
+        "L+ %h/.config/noctalia/wallpapers/${wallpaperName} - - - - ${cfg.wallpaper}"
         "d %h/.config/noctalia/plugins/controls 0755 - - -"
         "L+ %h/.config/noctalia/plugins/catalog.toml - - - - ${../../dotfiles/noctalia/plugins/catalog.toml}"
-        "L+ %h/.config/noctalia/plugins/controls/plugin.toml - - - - ${../../dotfiles/noctalia/plugins/controls/plugin.toml}"
+        "L+ %h/.config/noctalia/plugins/controls/plugin.toml - - - - ${controlsPluginToml}"
         "L+ %h/.config/noctalia/plugins/controls/panel.luau - - - - ${../../dotfiles/noctalia/plugins/controls/panel.luau}"
         "L+ %h/.config/noctalia/plugins/controls/shortcut-truetone.luau - - - - ${../../dotfiles/noctalia/plugins/controls/shortcut-truetone.luau}"
         "L+ %h/.config/noctalia/plugins/controls/shortcut-panel.luau - - - - ${../../dotfiles/noctalia/plugins/controls/shortcut-panel.luau}"

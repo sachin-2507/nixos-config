@@ -7,6 +7,8 @@
 }:
 let
   inherit (config.my) hostName flakeDir isAurora;
+  hw = config.my.hardware;
+  hasFlatpak = config.my.flatpak.enable;
 
   # Strip enlightenment.efl from fastfetch-unwrapped on Aurora so Aurora's
   # Mesa/libinput overlay never triggers a local EFL compilation.
@@ -40,10 +42,12 @@ let
       rollback:
           sudo nixos-rebuild switch --rollback
 
-      # Safely clean old Nix generations (keeping last 5 / 7 days) and unused Flatpaks
+      # Safely clean old Nix generations (keeping last 5 / 7 days)${lib.optionalString hasFlatpak " and unused Flatpaks"}
       clean:
           nh clean all --keep 5 --keep-since 7d
-          flatpak uninstall --unused -y
+    ''
+    + lib.optionalString hasFlatpak "    flatpak uninstall --unused -y\n"
+    + ''
 
       # Inspect uncommitted changes in the NixOS config repo
       diff:
@@ -54,10 +58,12 @@ let
       if isAurora then
         ''
 
-          # Update Aurora NixOS (verified channel-testing + Stage 2) and Flatpak apps
+          # Update Aurora NixOS (verified channel-testing + Stage 2)${lib.optionalString hasFlatpak " and Flatpak apps"}
           update:
               sudo aurora-update
-              flatpak update -y
+        ''
+        + lib.optionalString hasFlatpak "    flatpak update -y\n"
+        + ''
 
           # Set macOS as the one-time boot target for the next reboot
           boot-macos:
@@ -69,46 +75,52 @@ let
               powerprofilesctl
               @echo "=== Sleep Mode ==="
               cat /sys/power/mem_sleep
-              @echo "=== Battery Charge Thresholds ==="
-              @for f in status capacity charge_control_start_threshold charge_control_end_threshold charge_behaviour; do \
-                  printf "  %s: %s\n" "$f" "$(cat /sys/class/power_supply/macsmc-battery/$f)"; \
-              done
-              @echo "=== AVD VA-API Hardware Video Decode ==="
-              env -u LIBVA_DRIVER_NAME vainfo --display drm | head -n 30
         ''
+        + lib.optionalString hw.laptop (
+          "    @echo \"=== Battery Charge Thresholds ===\"\n"
+          + "    @for f in status capacity charge_control_start_threshold charge_control_end_threshold charge_behaviour; do \\\n"
+          + "        printf \"  %s: %s\\n\" \"$f\" \"$(cat /sys/class/power_supply/macsmc-battery/$f)\"; \\\n"
+          + "    done\n"
+        )
+        + "    @echo \"=== AVD VA-API Hardware Video Decode ===\"\n"
+        + "    env -u LIBVA_DRIVER_NAME vainfo --display drm | head -n 30\n"
       else
         ''
 
-          # Update flake inputs, rebuild NixOS, and update Flatpak apps
+          # Update flake inputs and rebuild NixOS${lib.optionalString hasFlatpak " + Flatpak apps"}
           update:
               nix flake update --flake ${flakeDir}
               sudo nixos-rebuild switch --flake ${flakeDir}#${hostName}
-              flatpak update -y
         ''
+        + lib.optionalString hasFlatpak "    flatpak update -y\n"
     )
   );
 in
 {
   networking.hostName = hostName;
-  nixpkgs.config.allowUnfree = true;
+  nixpkgs.config.allowUnfree = lib.mkDefault true;
 
   # Automatic timezone detection via geoclue2 (BeaconDB) + systemd-timedated.
-  services.automatic-timezoned.enable = true;
+  services.automatic-timezoned.enable = config.my.timezone.auto;
 
-  # macOS-style power button & lid behavior (works natively with Noctalia lockscreen).
-  # LidSwitchIgnoreInhibited=no allows Caffeine to keep the laptop awake on lid close.
+  # Declarative systemd-logind power-button and (on laptops) lid-switch handling.
+  # Uses priority 900 so it overrides distro `mkDefault` (e.g. Aurora sep.nix) while still
+  # letting individual host files override `services.logind.settings.Login.*` directly.
+  # LidSwitchIgnoreInhibited=no lets runtime inhibitors (Caffeine / Stay Awake mode) work cleanly.
   services.logind.settings.Login = {
-    HandlePowerKey = "lock";
-    HandlePowerKeyLongPress = "poweroff";
-    HandleLidSwitch = "suspend";
-    HandleLidSwitchExternalPower = "suspend";
-    HandleLidSwitchDocked = "ignore";
-    LidSwitchIgnoreInhibited = "no";
+    HandlePowerKey = lib.mkOverride 900 hw.powerKey;
+    HandlePowerKeyLongPress = lib.mkOverride 900 "poweroff";
+  }
+  // lib.optionalAttrs hw.laptop {
+    HandleLidSwitch = lib.mkOverride 900 hw.lidSwitch;
+    HandleLidSwitchExternalPower = lib.mkOverride 900 hw.lidSwitchExternalPower;
+    HandleLidSwitchDocked = lib.mkOverride 900 hw.lidSwitchDocked;
+    LidSwitchIgnoreInhibited = lib.mkOverride 900 "no";
   };
 
   # Keep the system lean: drop offline NixOS HTML manual and duplicate `nano` (we use `helix`).
-  documentation.nixos.enable = false;
-  programs.nano.enable = false;
+  documentation.nixos.enable = lib.mkDefault false;
+  programs.nano.enable = lib.mkDefault false;
 
   # Ensure nix flakes & commands are enabled on non-Aurora hosts too.
   nix.settings.experimental-features = lib.mkDefault [
