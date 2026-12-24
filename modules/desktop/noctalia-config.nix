@@ -44,7 +44,7 @@ let
       "tray"
       "notifications"
     ]
-    ++ lib.optional hasConnect "plugin:aurora/controls:connect"
+    ++ lib.optional hasConnect "aurora/controls:connect"
     ++ [
       "bluetooth"
       "network"
