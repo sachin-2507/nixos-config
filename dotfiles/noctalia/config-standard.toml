@@ -6,7 +6,13 @@ order = [ "default" ]
 [bar.default]
 position = "top"
 thickness = 34
-background_opacity = 1.0
+auto_hide = false
+smart_auto_hide = true
+reserve_space = false
+auto_hide_reserve_space = false
+show_on_workspace_switch = true
+layer = "overlay"
+background_opacity = 0.94
 border_width = 0.0
 shadow = false
 margin_edge = 0
@@ -24,7 +30,6 @@ hover_highlight = true
 start = [
     "launcher",
     "workspaces",
-    "active_window",
     "media",
 ]
 center = [ "clock" ]
@@ -43,13 +48,6 @@ end = [
 type = "workspaces"
 style = "focus_hint"
 hide_when_empty = true
-
-[widget.active_window]
-type = "active_window"
-display = "icon_and_text"
-show_empty_label = false
-max_length = 260.0
-min_length = 0.0
 
 [widget.media]
 type = "media"
@@ -87,7 +85,39 @@ format = "{:%a %b %d  %I:%M:%S %p}"
 tooltip_format = "{:%A, %d %B %Y}"
 
 [dock]
-enabled = false
+enabled = true
+position = "bottom"
+layer = "overlay"
+auto_hide = false
+smart_auto_hide = true
+auto_hide_reveal_delay_ms = 120
+reserve_space = false
+margin_edge = 10
+radius = 16
+radius_top_left = 16
+radius_top_right = 16
+radius_bottom_left = 16
+radius_bottom_right = 16
+concave_edge_corners = false
+background_opacity = 0.92
+border = "outline_variant"
+border_width = 1.0
+shadow = true
+compositor_blur = true
+icon_size = 44
+magnification = true
+magnification_scale = 1.35
+show_running = true
+show_dots = true
+show_instance_count = true
+pinned = [
+    "firefox",
+    "antigravity-hub",
+    "com.system76.CosmicTerm",
+    "com.system76.CosmicFiles",
+    "com.system76.CosmicStore",
+    "steam",
+]
 
 [lockscreen]
 enabled = true
