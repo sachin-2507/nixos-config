@@ -116,6 +116,8 @@ in
         "d %h/.config/cosmic/com.system76.CosmicTheme.Dark/v2 0755 - - -"
         "L+ %h/.config/cosmic/com.system76.CosmicTheme.Dark/v2/font - - - - ${../../dotfiles/cosmic/v2-font}"
         "L+ %h/.config/cosmic/com.system76.CosmicTheme.Dark/v2/mono_font - - - - ${../../dotfiles/cosmic/v2-mono-font}"
+        "L+ %h/.config/cosmic/com.system76.CosmicTheme.Dark/v2/frosted_windows - - - - ${../../dotfiles/cosmic/v2-frosted-windows}"
+        "L+ %h/.config/cosmic/com.system76.CosmicTheme.Dark/v2/frosted_system_interface - - - - ${../../dotfiles/cosmic/v2-frosted-windows}"
         "d %h/.config/cosmic/com.system76.CosmicTk/v1 0755 - - -"
         "L+ %h/.config/cosmic/com.system76.CosmicTk/v1/show_minimize - - - - ${../../dotfiles/cosmic/tk-show-minimize}"
         "L+ %h/.config/cosmic/com.system76.CosmicTk/v1/show_maximize - - - - ${../../dotfiles/cosmic/tk-show-maximize}"
