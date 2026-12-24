@@ -160,7 +160,7 @@ Every user in `users` automatically receives rootless Podman access (when `my.co
 | `Mod+Shift+,` | Noctalia Settings |
 | `Mod+Shift+3` / `4` / `5` | Fullscreen / Region (`Mod+Shift+S`, `Print`) / Annotate Screenshot |
 | `Mod+Shift+C` / `I` / `D` (`F6`) / `P` | Color Picker / Caffeine / Do Not Disturb / Cycle Power Profile |
-| `Mod+Shift+M` *(or right-click notch)* | Open Native **System Controls** Panel (True Tone, Auto-Brightness, Dock, Lid-Guard) |
+| `Mod+Shift+M` *(or right-click notch)* | Open Native **System Controls** Panel (True Tone, Auto-Brightness, Top Bar, Bottom Dock, Lid-Guard) |
 | `Mod+S` *(or left-click notch)* | Open **Control Center** Home |
 | `Mod+Shift+B` | Toggle Top Bar Visibility |
 | `Mod+Shift+T` | *(Macs)* Toggle Ambient Auto-Brightness & True Tone |

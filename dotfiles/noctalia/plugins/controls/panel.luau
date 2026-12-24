@@ -15,6 +15,7 @@ local hasAuroraBless = false
 local autoBrightness = true
 local trueTone = true
 local caffeineLid = true
+local barModeIndex = 0 -- 0 = Smart Auto-Hide, 1 = Always Visible, 2 = Hidden
 local dockModeIndex = 0 -- 0 = Smart Auto-Hide, 1 = Always Visible, 2 = Hidden
 
 local luxText = "--"
@@ -22,7 +23,16 @@ local ctText = "--"
 local blText = "--"
 local closeButton = true
 
-local DOCK_MODES = { "Smart Auto-Hide", "Always Visible", "Hidden" }
+local VISIBILITY_MODES = { "Smart Auto-Hide", "Always Visible", "Hidden" }
+
+local function applyCommands(cmds: { { string } }, idx: number)
+  if idx > #cmds then
+    return
+  end
+  noctalia.runAsync(cmds[idx], function()
+    applyCommands(cmds, idx + 1)
+  end)
+end
 
 local function detectHardware()
   hasAuroraBless = noctalia.commandExists("aurora-bless")
@@ -67,11 +77,23 @@ local function refreshLiveState()
   trueTone = readFlag(TT_FILE, true)
   caffeineLid = readFlag(LID_FILE, true)
 
+  local barEnabled = noctalia.getSetting("bar.default.enabled")
+  local barSmart = noctalia.getSetting("bar.default.smart_auto_hide")
+  local barAuto = noctalia.getSetting("bar.default.auto_hide")
+  if barEnabled == false then
+    barModeIndex = 2
+  elseif barSmart == false and barAuto ~= true then
+    barModeIndex = 1
+  else
+    barModeIndex = 0
+  end
+
   local dockEnabled = noctalia.getSetting("dock.enabled")
   local dockSmart = noctalia.getSetting("dock.smart_auto_hide")
+  local dockAuto = noctalia.getSetting("dock.auto_hide")
   if dockEnabled == false then
     dockModeIndex = 2
-  elseif dockSmart == false then
+  elseif dockSmart == false and dockAuto ~= true then
     dockModeIndex = 1
   else
     dockModeIndex = 0
@@ -212,15 +234,30 @@ local function render()
 
   table.insert(sections, card("Shell & Layout", {
     ui.row({ align = "center", gap = 10 }, {
+      ui.glyph({ name = "layout-navbar", size = 18, color = if barModeIndex == 2 then "on_surface_variant" else "primary" }),
+      ui.column({ flexGrow = 1, gap = 2 }, {
+        ui.label({ text = "Top Bar", fontSize = 13, fontWeight = "medium", color = "on_surface" }),
+        ui.label({ text = "Top bar visibility mode", fontSize = 11, color = "on_surface_variant" }),
+      }),
+      ui.select({
+        width = 148,
+        controlSize = "sm",
+        options = VISIBILITY_MODES,
+        selectedIndex = barModeIndex,
+        onChange = "onBarModeChange",
+      }),
+    }),
+    ui.separator({ thickness = 1, color = "outline_variant" }),
+    ui.row({ align = "center", gap = 10 }, {
       ui.glyph({ name = "layout-bottombar", size = 18, color = if dockModeIndex == 2 then "on_surface_variant" else "primary" }),
       ui.column({ flexGrow = 1, gap = 2 }, {
-        ui.label({ text = "Floating Dock", fontSize = 13, fontWeight = "medium", color = "on_surface" }),
+        ui.label({ text = "Bottom Dock", fontSize = 13, fontWeight = "medium", color = "on_surface" }),
         ui.label({ text = "Bottom dock visibility mode", fontSize = 11, color = "on_surface_variant" }),
       }),
       ui.select({
         width = 148,
         controlSize = "sm",
-        options = DOCK_MODES,
+        options = VISIBILITY_MODES,
         selectedIndex = dockModeIndex,
         onChange = "onDockModeChange",
       }),
@@ -321,17 +358,48 @@ function onToggleTrueTone(value)
   render()
 end
 
+function onBarModeChange(indexStr, _text)
+  local idx = tonumber(indexStr) or 0
+  barModeIndex = idx
+  if idx == 0 then
+    applyCommands({
+      { "noctalia", "msg", "config-set", "bar.default.enabled", "true" },
+      { "noctalia", "msg", "config-set", "bar.default.auto_hide", "false" },
+      { "noctalia", "msg", "config-set", "bar.default.smart_auto_hide", "true" },
+    }, 1)
+  elseif idx == 1 then
+    applyCommands({
+      { "noctalia", "msg", "config-set", "bar.default.enabled", "true" },
+      { "noctalia", "msg", "config-set", "bar.default.auto_hide", "false" },
+      { "noctalia", "msg", "config-set", "bar.default.smart_auto_hide", "false" },
+    }, 1)
+  else
+    applyCommands({
+      { "noctalia", "msg", "config-set", "bar.default.enabled", "false" },
+    }, 1)
+  end
+  render()
+end
+
 function onDockModeChange(indexStr, _text)
   local idx = tonumber(indexStr) or 0
   dockModeIndex = idx
   if idx == 0 then
-    noctalia.runAsync({ "noctalia", "msg", "config-set", "dock.enabled", "true" })
-    noctalia.runAsync({ "noctalia", "msg", "config-set", "dock.smart_auto_hide", "true" })
+    applyCommands({
+      { "noctalia", "msg", "config-set", "dock.enabled", "true" },
+      { "noctalia", "msg", "config-set", "dock.auto_hide", "false" },
+      { "noctalia", "msg", "config-set", "dock.smart_auto_hide", "true" },
+    }, 1)
   elseif idx == 1 then
-    noctalia.runAsync({ "noctalia", "msg", "config-set", "dock.enabled", "true" })
-    noctalia.runAsync({ "noctalia", "msg", "config-set", "dock.smart_auto_hide", "false" })
+    applyCommands({
+      { "noctalia", "msg", "config-set", "dock.enabled", "true" },
+      { "noctalia", "msg", "config-set", "dock.auto_hide", "false" },
+      { "noctalia", "msg", "config-set", "dock.smart_auto_hide", "false" },
+    }, 1)
   else
-    noctalia.runAsync({ "noctalia", "msg", "config-set", "dock.enabled", "false" })
+    applyCommands({
+      { "noctalia", "msg", "config-set", "dock.enabled", "false" },
+    }, 1)
   end
   render()
 end
