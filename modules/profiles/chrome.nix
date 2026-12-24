@@ -21,7 +21,7 @@ let
     else
       pkgs;
 
-  chromePkg = basePkgs.google-chrome.override {
+  chromeBase = basePkgs.google-chrome.override {
     commandLineArgs = lib.concatStringsSep " " [
       "--ozone-platform-hint=auto"
       "--ozone-platform=wayland"
@@ -32,6 +32,29 @@ let
       "--gtk-version=4"
       "--password-store=gnome-libsecret"
     ];
+  };
+
+  # Unset NIXOS_OZONE_WL for Chrome so nixpkgs's wrapper does not auto-inject
+  # `--enable-wayland-ime=true` (which freezes typing inside Wayland extension popups
+  # on Niri when no IME daemon is running) or duplicate `--enable-features`.
+  chromePkg = pkgs.symlinkJoin {
+    name = "google-chrome-${chromeBase.version}";
+    paths = [ chromeBase ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = ''
+      for b in google-chrome google-chrome-stable; do
+        rm -f "$out/bin/$b"
+        makeWrapper "${chromeBase}/bin/$b" "$out/bin/$b" \
+          --unset NIXOS_OZONE_WL
+      done
+      for f in google-chrome.desktop com.google.Chrome.desktop; do
+        if [ -e "$out/share/applications/$f" ]; then
+          rm -f "$out/share/applications/$f"
+          substitute "${chromeBase}/share/applications/$f" "$out/share/applications/$f" \
+            --replace-fail "${chromeBase}/bin/google-chrome-stable" "$out/bin/google-chrome-stable"
+        fi
+      done
+    '';
   };
 in
 {
