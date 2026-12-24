@@ -38,8 +38,9 @@ let
     else
       ../../dotfiles/noctalia/config-standard.toml;
 
-  # Toggle top bar cleanly between Smart Auto-Hide (full height) and Pinned Mode
-  # (hides the physical MacBook notch behind a solid 37px Obsidian bar).
+  # Toggle top bar cleanly between Smart Auto-Hide and Pinned Mode.
+  # On notched MacBooks, eDP-1 already reserves a 37px top strut in Niri so the bar
+  # pins in-place with reserve_space=false (no double gap, zero window reflow).
   noctaliaToggleBarMode = pkgs.writeShellApplication {
     name = "noctalia-toggle-bar-mode";
     runtimeInputs = [ pkgs.noctalia ];
@@ -48,7 +49,7 @@ let
       if [ "$current" = "true" ]; then
         noctalia msg config-set bar.default.smart_auto_hide false >/dev/null
         noctalia msg config-set bar.default.auto_hide false >/dev/null
-        noctalia msg config-set bar.default.reserve_space true >/dev/null
+        noctalia msg config-set bar.default.reserve_space ${if cfg.notchBar then "false" else "true"} >/dev/null
         noctalia msg config-set bar.default.background_opacity 1.0 >/dev/null
         noctalia msg osd-show pin "Bar Pinned" >/dev/null
       else

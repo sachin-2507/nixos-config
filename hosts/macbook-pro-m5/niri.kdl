@@ -6,4 +6,13 @@ output "eDP-1" {
     scale 2
     transform "normal"
     variable-refresh-rate on-demand=true
+
+    // Keep tiled & maximized windows strictly below the physical 37px camera notch.
+    // The smart auto-hide Noctalia bar glides seamlessly into this exact 37px obsidian strip
+    // without overlapping windows or causing layout reflow (external monitors keep full height).
+    layout {
+        struts {
+            top 37
+        }
+    }
 }
