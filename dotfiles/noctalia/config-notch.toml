@@ -13,7 +13,7 @@ smart_auto_hide = true
 reserve_space = false
 auto_hide_reserve_space = false
 show_on_workspace_switch = true
-layer = "overlay"
+layer = "auto"
 background_opacity = 0.94
 border_width = 0.0
 shadow = false
@@ -98,7 +98,7 @@ tooltip_format = "{:%A, %d %B %Y}"
 [dock]
 enabled = true
 position = "bottom"
-layer = "overlay"
+layer = "top"
 auto_hide = false
 smart_auto_hide = true
 auto_hide_reveal_delay_ms = 120
@@ -227,6 +227,11 @@ source = "custom"
 custom_palette = "Obsidian"
 terminal_colors = "standard"
 sync_color_scheme = true
+
+[wallpaper]
+enabled = true
+directory = "~/.config/noctalia/wallpapers"
+fill_mode = "crop"
 
 [theme.templates]
 enable_builtin_templates = true

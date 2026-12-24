@@ -19,5 +19,6 @@
     antigravity.enable = true;
     gaming.enable = true;
     containers.enable = true;
+    ambientDisplay.enable = true;
   };
 }

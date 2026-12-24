@@ -61,5 +61,10 @@ in
     antigravity.enable = mkEnableOption "Google Antigravity desktop application";
     gaming.enable = mkEnableOption "Steam, GameMode, Gamescope, MangoHud, and GPU/VA-API tools";
     containers.enable = mkEnableOption "Rootless Podman (Docker compat), Distrobox, and podman-tui";
+    ambientDisplay.enable = mkOption {
+      type = types.bool;
+      default = false;
+      description = "Enable Apple Silicon ALS auto-brightness (adaptive macOS offset) and True Tone.";
+    };
   };
 }

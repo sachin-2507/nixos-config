@@ -21,6 +21,17 @@ let
     else
       pkgs;
 
+  # On Aurora Apple Silicon hosts, backport upstream niri-wm/niri#4629 (DRM CTM
+  # gamma fallback for appledrm, which exposes CTM and no GAMMA_LUT) when nixpkgs
+  # ships Niri 26.04. Automatically hands off to stock cached Niri once updated.
+  niriPkg =
+    if config.my.isAurora && lib.versionOlder pkgs.niri.version "26.05" then
+      pkgs.niri.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [ ./niri-v26.04-apple-ctm.patch ];
+      })
+    else
+      pkgs.niri;
+
   noctaliaConfig =
     if cfg.notchBar then
       ../../dotfiles/noctalia/config-notch.toml
@@ -71,6 +82,7 @@ in
     # --- Compositor: Niri (pure Rust / Wayland scrollable tiling) ---
     programs.niri = {
       enable = true;
+      package = niriPkg;
       useNautilus = false;
     };
 
@@ -127,6 +139,8 @@ in
         "L+ %h/.config/noctalia/config.toml - - - - ${noctaliaConfig}"
         "d %h/.config/noctalia/palettes 0755 - - -"
         "L+ %h/.config/noctalia/palettes/Obsidian.json - - - - ${../../dotfiles/noctalia/palettes/Obsidian.json}"
+        "d %h/.config/noctalia/wallpapers 0755 - - -"
+        "L+ %h/.config/noctalia/wallpapers/obsidian.jpg - - - - ${../../dotfiles/noctalia/wallpapers/obsidian.jpg}"
         "d %h/.config/noctalia/templates/cosmic 0755 - - -"
         "L+ %h/.config/noctalia/templates/cosmic/v2-palette.ron - - - - ${../../dotfiles/noctalia/templates/cosmic/v2-palette.ron}"
         "L+ %h/.config/noctalia/templates/cosmic/v2-background.ron - - - - ${../../dotfiles/noctalia/templates/cosmic/v2-background.ron}"

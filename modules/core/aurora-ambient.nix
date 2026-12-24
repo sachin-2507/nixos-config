@@ -1,0 +1,238 @@
+# Apple Silicon Ambient Display Service (macOS-style Auto-Brightness + True Tone).
+# Reads `aop-sensors-als` lux & color temperature directly from sysfs using a single
+# zero-dependency gawk daemon, adjusts backlight silently via systemd-logind D-Bus
+# (respecting manual F1/F2 overrides with adaptive decay), and drives True Tone via
+# Noctalia's wlr-gamma-control-v1 -> Niri DRM CTM pipeline.
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  cfg = config.my.ambientDisplay;
+
+  auroraAmbient = pkgs.writeShellApplication {
+    name = "aurora-ambient";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.gawk
+      pkgs.noctalia
+      pkgs.systemd
+    ];
+    text = ''
+      # Locate Apple Silicon ambient light + color temperature IIO sensor dynamically.
+      als_dir=""
+      for d in /sys/bus/iio/devices/iio:device*; do
+        if [ -r "$d/name" ] && [ "$(cat "$d/name")" = "aop-sensors-als" ]; then
+          als_dir="$d"
+          break
+        fi
+      done
+
+      bl_dir="/sys/class/backlight/apple-panel-bl"
+      if [ -z "$als_dir" ] || [ ! -d "$bl_dir" ]; then
+        echo "aurora-ambient: aop-sensors-als or apple-panel-bl not present; exiting cleanly."
+        exit 0
+      fi
+
+      exec gawk -v als_dir="$als_dir" -v bl_dir="$bl_dir" '
+      function read_num(path,    v, ok) {
+        ok = (getline v < path)
+        close(path)
+        if (ok <= 0) return -1
+        return v + 0
+      }
+
+      function clamp(x, lo, hi) {
+        if (x < lo) return lo
+        if (x > hi) return hi
+        return x
+      }
+
+      function base_brightness(lux, max_b,    b) {
+        if (lux < 0) lux = 0
+        # Calibrated for Apple Liquid Retina XDR (0..600):
+        # ~24 dark, ~160 dim room, ~220-250 indoor desk, ~340 sunny window, ~560-600 outdoor.
+        b = 24.0 + 42.0 * log(lux + 1.0)
+        if (lux > 1000.0) {
+          b += 180.0 * (1.0 - exp(-(lux - 1000.0) / 6000.0))
+        }
+        b = b * (max_b / 600.0)
+        return clamp(b, int(max_b * 0.04), max_b)
+      }
+
+      function set_bl(val) {
+        system("busctl call org.freedesktop.login1 /org/freedesktop/login1/session/auto " \
+               "org.freedesktop.login1.Session SetBrightness ssu backlight apple-panel-bl " int(val) " >/dev/null 2>&1")
+      }
+
+      function check_nightlight_active(    cmd, f, e) {
+        cmd = "noctalia msg config-get nightlight.force 2>/dev/null"
+        cmd | getline f
+        close(cmd)
+        gsub(/[[:space:]]/, "", f)
+        if (f == "true") return 1
+
+        cmd = "noctalia msg config-get nightlight.enabled 2>/dev/null"
+        cmd | getline e
+        close(cmd)
+        gsub(/[[:space:]]/, "", e)
+        if (e == "true") return 1
+        return 0
+      }
+
+      BEGIN {
+        max_b = read_num(bl_dir "/max_brightness")
+        if (max_b <= 0) exit 0
+
+        lux_path = als_dir "/in_illuminance_input"
+        ct_path  = als_dir "/in_colortemp_input"
+        bl_path  = bl_dir "/actual_brightness"
+
+        lux_ema = read_num(lux_path)
+        if (lux_ema < 0) lux_ema = 100.0
+        ct_ema = read_num(ct_path)
+        if (ct_ema < 2000 || ct_ema > 10000) ct_ema = 5000.0
+
+        cur_b = read_num(bl_path)
+        if (cur_b < 0) cur_b = base_brightness(lux_ema, max_b)
+
+        # Start gently from current brightness as initial offset so startup never jolts the screen.
+        manual_offset = cur_b - base_brightness(lux_ema, max_b)
+        anchor_lux = (lux_ema > 1.0 ? lux_ema : 1.0)
+        last_written = cur_b
+        last_k = -1
+        nl_yielding = 0
+        nl_tick = 0
+        prev_time = systime()
+
+        while (1) {
+          now = systime()
+          dt = now - prev_time
+          prev_time = now
+
+          lux = read_num(lux_path)
+          ct  = read_num(ct_path)
+          actual = read_num(bl_path)
+
+          if (lux >= 0 && actual >= 0) {
+            # Reset manual offset cleanly after suspend/resume (wall clock jump > 15s).
+            if (dt > 15) {
+              lux_ema = lux
+              if (ct >= 2000 && ct <= 10000) ct_ema = ct
+              manual_offset = 0.0
+              anchor_lux = (lux_ema > 1.0 ? lux_ema : 1.0)
+              last_written = actual
+            } else {
+              lux_ema = 0.25 * lux + 0.75 * lux_ema
+              if (lux >= 2.0 && ct >= 2000 && ct <= 10000) {
+                ct_ema = 0.12 * ct + 0.88 * ct_ema
+              }
+            }
+
+            base = base_brightness(lux_ema, max_b)
+
+            # Detect manual F1/F2 or slider adjustment (macOS adaptive offset model).
+            if (last_written >= 0 && ((actual - last_written) >= 5 || (last_written - actual) >= 5)) {
+              manual_offset = actual - base
+              anchor_lux = (lux_ema > 1.0 ? lux_ema : 1.0)
+              last_written = actual
+            } else if (manual_offset != 0.0) {
+              # Decay offset faster when ambient lighting shifts significantly (>2x change),
+              # and gently over ~30-45 min in steady lighting.
+              if (lux_ema > anchor_lux * 2.0 || lux_ema < anchor_lux * 0.5) {
+                manual_offset *= 0.85
+              } else {
+                manual_offset *= 0.9992
+              }
+              if (manual_offset > -1.5 && manual_offset < 1.5) manual_offset = 0.0
+            }
+
+            target = int(clamp(base + manual_offset, int(max_b * 0.04), max_b) + 0.5)
+            diff = target - actual
+            if (diff >= 8 || diff <= -8) {
+              steps = 4
+              for (s = 1; s <= steps; s++) {
+                v = int(actual + (diff * s) / steps + 0.5)
+                set_bl(v)
+                last_written = v
+                if (s < steps) system("sleep 0.06")
+              }
+            }
+          }
+
+          # True Tone: check Noctalia Night Light state every 5 ticks (~10s).
+          if (nl_tick <= 0) {
+            nl_active = check_nightlight_active()
+            nl_tick = 5
+          } else {
+            nl_tick--
+          }
+
+          if (nl_active) {
+            if (!nl_yielding) {
+              system("noctalia msg nightlight-temperature-clear >/dev/null 2>&1")
+              nl_yielding = 1
+              last_k = -1
+            }
+          } else {
+            nl_yielding = 0
+            # Subtle macOS True Tone white point: 5400K (warm indoor) -> 6500K (daylight).
+            frac = clamp((ct_ema - 2500.0) / 4000.0, 0.0, 1.0)
+            tt_k = int((5400.0 + frac * 1100.0) / 50.0 + 0.5) * 50
+            if (last_k < 0 || (tt_k - last_k) >= 100 || (last_k - tt_k) >= 100) {
+              system("noctalia msg nightlight-temperature-set " tt_k " >/dev/null 2>&1")
+              last_k = tt_k
+            }
+          }
+
+          system("sleep 2")
+        }
+      }
+      '
+    '';
+  };
+
+  auroraAmbientToggle = pkgs.writeShellApplication {
+    name = "aurora-ambient-toggle";
+    runtimeInputs = [
+      pkgs.noctalia
+      pkgs.systemd
+    ];
+    text = ''
+      if systemctl --user is-active --quiet aurora-ambient.service; then
+        systemctl --user stop aurora-ambient.service
+        noctalia msg nightlight-temperature-clear >/dev/null 2>&1 || true
+        noctalia msg osd-show sun-off "True Tone & Auto-Brightness Off" >/dev/null 2>&1 || true
+      else
+        systemctl --user start aurora-ambient.service
+        noctalia msg osd-show sun "True Tone & Auto-Brightness On" >/dev/null 2>&1 || true
+      fi
+    '';
+  };
+in
+{
+  config = lib.mkIf cfg.enable {
+    environment.systemPackages = [
+      auroraAmbient
+      auroraAmbientToggle
+    ];
+
+    systemd.user.services.aurora-ambient = {
+      description = "Apple Silicon Ambient Auto-Brightness & True Tone";
+      partOf = [ "graphical-session.target" ];
+      after = [
+        "graphical-session.target"
+        "noctalia.service"
+      ];
+      wantedBy = [ "graphical-session.target" ];
+      serviceConfig = {
+        ExecStart = "${auroraAmbient}/bin/aurora-ambient";
+        ExecStopPost = "-${pkgs.noctalia}/bin/noctalia msg nightlight-temperature-clear";
+        Restart = "on-failure";
+        RestartSec = 5;
+      };
+    };
+  };
+}

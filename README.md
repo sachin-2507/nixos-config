@@ -9,8 +9,9 @@ Built around a cohesive, **zero-Qt, pure-Wayland desktop** (**Niri** + **Noctali
 ## Highlights
 
 - **Pure-Wayland, Zero-Qt, Cohesive Desktop:**
-  - **Compositor:** [Niri](https://github.com/niri-wm/niri) (`26.04`) — scrollable tiling with 1:1 trackpad gestures, 120 Hz ProMotion VRR, HiDPI, smart per-app window widths, and on-demand `xwayland-satellite` (only active when X11 apps like Steam run).
-  - **Shell & Login:** [Noctalia v5](https://noctalia.dev/) (`5.8.0`, pure C++/Cairo/Wayland) + `noctalia-greeter` on `greetd` — deep Obsidian `37px` notch-blending top bar (with `focus_hint` workspaces, active window, auto-hiding media/notifications/Bluetooth, icon-only network & volume), Touch ID lockscreen + keyring unlock, auto-synced greeter, native polkit agent, MRU carousel window switcher, type-to-launch Overview, native UPower 80% battery charge limit, and `apple-clpc` power profiles.
+  - **Compositor:** [Niri](https://github.com/niri-wm/niri) (`26.04` + upstream `#4629` DRM `CTM` Night Light patch on Apple Silicon) — scrollable tiling with 1:1 trackpad gestures, 120 Hz ProMotion VRR, HiDPI, smart per-app window widths, and on-demand `xwayland-satellite` (only active when X11 apps like Steam run).
+  - **Shell & Login:** [Noctalia v5](https://noctalia.dev/) (`5.8.0`, pure C++/Cairo/Wayland) + `noctalia-greeter` on `greetd` — fullscreen-safe smart auto-hide Obsidian `37px` top bar (click around the notch or press `Mod+Shift+B` to pin/unpin), macOS-style floating bottom dock with magnification & app launcher, Touch ID + blurred-desktop lockscreen + keyring unlock, macOS power button (lock) & lid-close (deep sleep), auto-synced greeter, automatic timezone, native polkit agent, MRU carousel window switcher, and `apple-clpc` power profiles.
+  - **Apple Silicon Ambient Display:** Lightweight zero-dependency `aurora-ambient` user daemon driving macOS-style adaptive **Auto-Brightness** (respects F1/F2 manual offsets and re-engages smoothly) + subtle **True Tone** (via `aop-sensors-als` → Noctalia → Niri hardware DRM `CTM`), yielding automatically to Noctalia Night Light.
   - **Unified Live Theme Engine:** Custom **Obsidian** palette (`#111114` neutral dark surface + `#8ab4f8` sapphire accent) wired through Noctalia's built-in and custom user templates so switching palettes or wallpaper colors in Noctalia Settings automatically re-themes **Niri**, **COSMIC UI & Terminal**, **GTK3/GTK4 (`adw-gtk3`)**, **Helix**, **btop**, and **Noctalia Greeter** together.
   - **Core Apps:** Pure Rust/Iced COSMIC apps (`cosmic-term` borderless with `Adwaita Mono`, `cosmic-files`, `cosmic-edit`, `cosmic-store` — evaluated from Aurora's unoverlaid `nixpkgs` so they stay 100% cached on `cache.nixos.org`), plus pure native Wayland `imv`, `mpv` (hardware AVD VA-API), and `helix`.
 - **100% Aurora Silicon Safe:** Preserves `sudo aurora-update`, GRUB/Stage 2 trial updates, Aurora's binary cache, Apple Silicon kernel, Mesa/Vulkan, AVD VA-API hardware decode/encode, `speakerguardd-v2`, Touch ID/SEP, `aurora-flatpak-gl`, and `aurora-power-budget`.
@@ -160,6 +161,7 @@ Every user in `users` automatically receives rootless Podman access (when `my.co
 | `Mod+Shift+3` / `4` / `5` | Fullscreen / Region (`Mod+Shift+S`, `Print`) / Annotate Screenshot |
 | `Mod+Shift+C` / `I` / `D` (`F6`) / `P` | Color Picker / Caffeine / Do Not Disturb / Cycle Power Profile |
 | `Mod+Shift+B` *(or click top bar / notch)* | Toggle Top Bar between Smart Auto-Hide & Pinned Notch Mode |
+| `Mod+Shift+T` | *(Macs)* Toggle Ambient Auto-Brightness & True Tone |
 | `Mod+Q` | Close Window |
 | `Mod+H/J/K/L` or Arrows | Focus Column / Window (`Mod+Ctrl+...` to move) |
 | `Mod+R` / `Mod+F` / `Mod+Shift+F` | Cycle Column Width / Maximize Column / Fullscreen |

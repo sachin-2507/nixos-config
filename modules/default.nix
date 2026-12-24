@@ -6,6 +6,7 @@
     ./options.nix
     ./core/common.nix
     ./core/aurora.nix
+    ./core/aurora-ambient.nix
     ./core/flatpak.nix
     ./desktop/niri-noctalia.nix
     ./profiles/antigravity.nix

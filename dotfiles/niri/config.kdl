@@ -155,6 +155,7 @@ binds {
 
     // --- Quick Utilities ---
     Mod+Shift+B hotkey-overlay-title="Toggle Top Bar Mode (Pinned / Auto-Hide)" { spawn "noctalia-toggle-bar-mode"; }
+    Mod+Shift+T hotkey-overlay-title="Toggle True Tone & Auto-Brightness" { spawn "aurora-ambient-toggle"; }
     Mod+Shift+C hotkey-overlay-title="Color Picker (Noctalia)" { spawn "noctalia" "msg" "color-pick"; }
     Mod+Shift+I hotkey-overlay-title="Toggle Caffeine / Keep Awake" { spawn "noctalia" "msg" "caffeine-toggle"; }
     Mod+Shift+D hotkey-overlay-title="Toggle Do Not Disturb" { spawn "noctalia" "msg" "notification-dnd-toggle"; }

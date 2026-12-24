@@ -95,6 +95,15 @@ in
   # Automatic timezone detection via geoclue2 (BeaconDB) + systemd-timedated.
   services.automatic-timezoned.enable = true;
 
+  # macOS-style power button & lid behavior (works natively with Noctalia lockscreen).
+  services.logind.settings.Login = {
+    HandlePowerKey = "lock";
+    HandlePowerKeyLongPress = "poweroff";
+    HandleLidSwitch = "suspend";
+    HandleLidSwitchExternalPower = "suspend";
+    HandleLidSwitchDocked = "ignore";
+  };
+
   # Keep the system lean: drop offline NixOS HTML manual and duplicate `nano` (we use `helix`).
   documentation.nixos.enable = false;
   programs.nano.enable = false;
