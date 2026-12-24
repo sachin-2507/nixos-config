@@ -139,6 +139,13 @@ in
         "d %h/.config/mpv 0755 - - -"
         "L+ %h/.config/mpv/mpv.conf - - - - ${mpvConfig}"
         "L+ %h/.config/mimeapps.list - - - - ${../../dotfiles/xdg/mimeapps.list}"
+
+        # --- Keep launcher clean (hide daemon/web-UI/TUI entries; apps & CLI remain intact) ---
+        "d %h/.local/share/applications 0755 - - -"
+        "L+ %h/.local/share/applications/dev.noctalia.Noctalia.desktop - - - - ${../../dotfiles/xdg/hidden.desktop}"
+        "L+ %h/.local/share/applications/cups.desktop - - - - ${../../dotfiles/xdg/hidden.desktop}"
+        "L+ %h/.local/share/applications/Helix.desktop - - - - ${../../dotfiles/xdg/hidden.desktop}"
+        "L+ %h/.local/share/applications/btop.desktop - - - - ${../../dotfiles/xdg/hidden.desktop}"
       ]
       ++ lib.optional (cfg.hostNiriConfig != null)
         "L+ %h/.config/niri/host.kdl - - - - ${cfg.hostNiriConfig}";

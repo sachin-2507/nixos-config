@@ -82,7 +82,7 @@ label_content = "percent"
 
 [widget.clock]
 type = "clock"
-format = "{:%a %b %d  %H:%M}"
+format = "{:%a %b %d  %I:%M:%S %p}"
 tooltip_format = "{:%A, %d %B %Y}"
 
 [dock]
@@ -110,6 +110,7 @@ hide_delay_ms = 1200
 [shell]
 polkit_agent = true
 setup_wizard_enabled = false
+time_format = "{:%I:%M:%S %p}"
 niri_overview_type_to_launch_enabled = true
 niri_overview_close_on_launch_enabled = true
 popup_borders = true

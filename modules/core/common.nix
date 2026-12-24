@@ -92,6 +92,13 @@ in
   networking.hostName = hostName;
   nixpkgs.config.allowUnfree = true;
 
+  # Automatic timezone detection via geoclue2 (BeaconDB) + systemd-timedated.
+  services.automatic-timezoned.enable = true;
+
+  # Keep the system lean: drop offline NixOS HTML manual and duplicate `nano` (we use `helix`).
+  documentation.nixos.enable = false;
+  programs.nano.enable = false;
+
   # Ensure nix flakes & commands are enabled on non-Aurora hosts too.
   nix.settings.experimental-features = lib.mkDefault [
     "nix-command"

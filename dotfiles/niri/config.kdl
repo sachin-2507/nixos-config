@@ -75,6 +75,10 @@ include optional=true "noctalia.kdl"
 
 prefer-no-csd
 
+overview {
+    backdrop-color "#0b0b0e"
+}
+
 hotkey-overlay {
     skip-at-startup
 }
