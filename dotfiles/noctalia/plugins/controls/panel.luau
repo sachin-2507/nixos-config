@@ -240,29 +240,22 @@ local function render()
 
   local footerButtons: { UiNode } = {
     ui.button({
-      text = "Settings",
+      text = "Noctalia Settings",
       glyph = "settings",
       variant = "secondary",
       controlSize = "sm",
       flexGrow = 1,
       onClick = "onOpenSettings",
     }),
-    ui.button({
-      text = "Sync Greeter",
-      glyph = "refresh",
-      variant = "secondary",
-      controlSize = "sm",
-      flexGrow = 1,
-      onClick = "onSyncGreeter",
-    }),
   }
 
   if hasAuroraBless then
     table.insert(footerButtons, ui.button({
-      text = "macOS Next",
+      text = "Boot macOS Next",
       glyph = "device-laptop",
       variant = "outline",
       controlSize = "sm",
+      flexGrow = 1,
       tooltip = "Set macOS as one-time boot target for next reboot",
       onClick = "onBootMacOS",
     }))
@@ -356,16 +349,6 @@ end
 function onOpenSettings()
   panel.close()
   noctalia.runAsync({ "noctalia", "msg", "settings-open" })
-end
-
-function onSyncGreeter()
-  noctalia.runAsync({ "noctalia", "msg", "greeter-sync" }, function(res)
-    if res.exitCode == 0 then
-      noctalia.notify("System Controls", "Login greeter synced with current theme and wallpaper.")
-    else
-      noctalia.notifyError("System Controls", "Failed to sync greeter.")
-    end
-  end)
 end
 
 function onBootMacOS()
