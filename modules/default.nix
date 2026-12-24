@@ -14,6 +14,7 @@
     ./profiles/passkeys.nix
     ./profiles/continuity.nix
     ./profiles/shell.nix
+    ./profiles/dev.nix
     ./profiles/antigravity.nix
     ./profiles/gaming.nix
     ./profiles/containers.nix

@@ -32,6 +32,7 @@ let
       lib.optional config.programs.firefox.enable "firefox"
       ++ lib.optional config.my.browsers.chrome.enable "google-chrome"
       ++ lib.optional config.my.antigravity.enable "antigravity-hub"
+      ++ lib.optional config.my.dev.zed.enable "dev.zed.Zed"
       ++ [
         "com.system76.CosmicTerm"
         "com.system76.CosmicFiles"
@@ -305,6 +306,12 @@ tomlFormat.generate "noctalia-config.toml" {
         cosmic_term = {
           input_path = "~/.config/noctalia/templates/cosmic/term-schemes.ron";
           output_path = "~/.config/cosmic/com.system76.CosmicTerm/v1/color_schemes_dark";
+        };
+      }
+      // lib.optionalAttrs config.my.dev.zed.enable {
+        zed_theme = {
+          input_path = "~/.config/noctalia/templates/zed/noctalia.json";
+          output_path = "~/.config/zed/themes/noctalia.json";
         };
       };
     };

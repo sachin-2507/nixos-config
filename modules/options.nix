@@ -4,6 +4,7 @@ let
   inherit (lib) mkEnableOption mkOption types;
   continuityDefault = config.my.continuity.enable;
   passkeysDefault = config.my.passkeys.enable;
+  devDefault = config.my.dev.enable;
 in
 {
   options.my = {
@@ -224,6 +225,28 @@ in
     };
 
     shell.modern.enable = mkEnableOption "Pure-Rust/Go modern shell (starship, atuin synced history, zoxide, fzf, rg, fd, eza, bat, mosh)";
+
+    dev = {
+      enable = mkEnableOption "Developer IDE & polyglot toolchain suite (Zed, mise + nix-ld, direnv, gh, lazygit, delta, nixd, nixfmt)";
+
+      zed.enable = mkOption {
+        type = types.bool;
+        default = devDefault;
+        description = "Install Zed Editor (pure Rust/Vulkan GPUI) with live Noctalia theme sync and Nix LSP.";
+      };
+
+      mise.enable = mkOption {
+        type = types.bool;
+        default = devDefault;
+        description = "Install mise polyglot version manager + nix-ld (runs downloaded Node/Python/Go/Bun binaries natively on NixOS) + nix-direnv.";
+      };
+
+      tools.enable = mkOption {
+        type = types.bool;
+        default = devDefault;
+        description = "Install GitHub CLI (gh), lazygit, delta git pager, nixd LSP, and nixfmt.";
+      };
+    };
 
     flatpak = {
       enable = mkEnableOption "Declarative Flathub remote and Flatpak app sync";

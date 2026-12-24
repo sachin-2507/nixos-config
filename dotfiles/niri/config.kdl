@@ -104,7 +104,7 @@ window-rule {
 
 // Wide default workspace width for browsers, IDEs, and gaming launchers
 window-rule {
-    match app-id=r#"^(antigravity-app|firefox|google-chrome|steam|org\.aurorasilicon\.Play)$"#
+    match app-id=r#"^(antigravity-app|dev\.zed\.Zed|firefox|google-chrome|steam|org\.aurorasilicon\.Play)$"#
     default-column-width { proportion 0.8; }
 }
 
@@ -152,6 +152,7 @@ binds {
     Mod+E hotkey-overlay-title="Open Files (COSMIC Files)" { spawn "cosmic-files"; }
     Mod+B hotkey-overlay-title="Open Browser (Firefox)" { spawn "firefox"; }
     Mod+G hotkey-overlay-title="Open Browser (Google Chrome)" { spawn "google-chrome-stable"; }
+    Mod+Z hotkey-overlay-title="Open Zed Editor" { spawn "zeditor"; }
     Mod+A hotkey-overlay-title="Open Antigravity" { spawn "antigravity"; }
     Mod+S hotkey-overlay-title="Control Center (Noctalia)" { spawn "noctalia" "msg" "panel-toggle" "control-center"; }
     Mod+V hotkey-overlay-title="Clipboard History (Noctalia)" { spawn "noctalia" "msg" "panel-toggle" "clipboard"; }

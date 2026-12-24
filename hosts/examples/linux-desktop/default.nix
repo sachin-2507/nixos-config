@@ -26,6 +26,7 @@
     passkeys.enable = true;
     continuity.enable = true;
     shell.modern.enable = true;
+    dev.enable = true;
 
     flatpak = {
       enable = true;

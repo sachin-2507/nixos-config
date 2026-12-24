@@ -57,6 +57,7 @@ nixos-config/
 │       ├── passkeys.nix           # FIDO2 udev + Bitwarden Desktop/CLI + auto Firefox & Chrome extensions
 │       ├── continuity.nix         # LocalSend, Valent, Tailscale, Syncthing, lan-mouse, UxPlay, scrcpy, iOS USB, rclone
 │       ├── shell.nix              # starship, atuin synced history, zoxide, fzf, rg, fd, eza, bat, mosh
+│       ├── dev.nix                # Zed Editor (live Noctalia theme), mise + nix-ld, direnv, gh, lazygit, delta, nixd, nixfmt
 │       ├── antigravity.nix        # Arch-aware Google Antigravity App + Wayland HiDPI
 │       ├── gaming.nix             # Arch-aware Steam + GameMode + Gamescope + MangoHud
 │       └── containers.nix         # Rootless Podman (Docker compat) + Distrobox + podman-tui
@@ -98,6 +99,7 @@ Every host declares only the features it wants inside `hosts/<name>/default.nix`
 | `my.passkeys.enable` / `.bitwarden.enable` | `bool` (`false`) | FIDO2/YubiKey udev + Bitwarden Desktop (Touch ID unlock + SSH agent), `rbw`, auto browser extensions |
 | `my.continuity.enable` *(+ 9 sub-toggles)* | `bool` (`false`) | LocalSend, Valent, Tailscale, Syncthing, `lan-mouse`, UxPlay AirPlay, `scrcpy`, iPhone USB-C, `rclone` |
 | `my.shell.modern.enable` | `bool` (`false`) | `starship`, `atuin` synced history, `zoxide`, `fzf`, `ripgrep`, `fd`, `eza`, `bat`, `mosh` |
+| `my.dev.enable` *(+ `.zed`, `.mise`, `.tools`)* | `bool` (`false`) | **Zed** (live Noctalia theme), **`mise`** + `nix-ld` + `nix-direnv`, `gh`, `lazygit`, `delta`, `nixd`, `nixfmt` |
 | `my.flatpak.enable` / `.apps` | `bool` / `[str]` | Flathub remote + automatic system Flatpak app installation |
 | `my.antigravity.enable` | `bool` (`false`) | Google Antigravity desktop app + native Wayland HiDPI |
 | `my.gaming.enable` | `bool` (`false`) | Steam + GameMode + Gamescope (WSI on `x86_64`) + MangoHud + GPU tools |
@@ -184,7 +186,7 @@ Every user in `users` automatically receives `podman` access (if `my.containers.
 | `Mod+O` / `F3` (Mission Control) | Niri Overview *(type immediately to search & launch)* |
 | `Mod+Tab` / `Alt+Tab` | MRU Visual Window Switcher (`Shift` for reverse) |
 | `Mod+Return` / `Mod+T` | COSMIC Terminal *(borderless; `Ctrl+Shift+T` tabs, `Ctrl+Shift+,` settings)* |
-| `Mod+E` / `Mod+B` / `Mod+G` / `Mod+A` | COSMIC Files / Firefox / Google Chrome / Antigravity |
+| `Mod+E` / `Mod+B` / `Mod+G` / `Mod+Z` / `Mod+A` | COSMIC Files / Firefox / Google Chrome / Zed Editor / Antigravity |
 | `Mod+S` *(or left-click top bar / notch)* | **Control Center** Home |
 | `Mod+Shift+M` *(or right-click top bar / notch)* | Native **System Controls** Tab (Ambient, Top Bar, Bottom Dock, Lid Close, Idle Sleep) |
 | `Mod+Shift+K` *(or top-bar Connect icon)* | Native **Connect & Sync** Tab (Tailscale, AirPlay, Syncthing, Universal Control, LocalSend, Valent, Android Mirror, Bitwarden) |
