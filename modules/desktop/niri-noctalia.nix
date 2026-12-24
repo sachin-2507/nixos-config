@@ -1,5 +1,6 @@
 # Pure-Wayland Zero-Qt Desktop: Niri + Noctalia v5 + Noctalia Greeter + COSMIC Apps.
-# Deploys shared + per-host dotfiles declaratively to every user in `my.users`.
+# Deploys shared + per-host dotfiles, Obsidian palette, live COSMIC templates,
+# Helix/btop seeds, and XDG MIME defaults declaratively to every user in `my.users`.
 {
   config,
   lib,
@@ -77,8 +78,9 @@ in
         # Pure native Wayland media viewers (zero GTK, zero Qt)
         imv
         mpv
-        # Fallback SVG icon theme for COSMIC apps, Noctalia, and Flatpaks
+        # Fallback SVG icon theme + tiny CSS-only GTK3 theme for Noctalia dynamic GTK3/4 sync
         adwaita-icon-theme
+        adw-gtk3
       ])
       ++ (with cosmicPkgs; [
         # Pure Rust/Iced COSMIC apps (100% cached, zero Qt)
@@ -88,17 +90,53 @@ in
         cosmic-store
       ]);
 
-    # Declaratively link dotfiles for every configured human user via systemd user tmpfiles.
+    # Declaratively provision dotfiles, palettes, templates, and default apps for every user.
     systemd.user.tmpfiles.users = lib.genAttrs config.my.users (_: {
       rules = [
+        # --- Niri ---
         "d %h/.config/niri 0755 - - -"
         "L+ %h/.config/niri/config.kdl - - - - ${../../dotfiles/niri/config.kdl}"
+
+        # --- Noctalia v5 config, Obsidian custom palette & live COSMIC user templates ---
         "d %h/.config/noctalia 0755 - - -"
         "L+ %h/.config/noctalia/config.toml - - - - ${noctaliaConfig}"
+        "d %h/.config/noctalia/palettes 0755 - - -"
+        "L+ %h/.config/noctalia/palettes/Obsidian.json - - - - ${../../dotfiles/noctalia/palettes/Obsidian.json}"
+        "d %h/.config/noctalia/templates/cosmic 0755 - - -"
+        "L+ %h/.config/noctalia/templates/cosmic/v2-palette.ron - - - - ${../../dotfiles/noctalia/templates/cosmic/v2-palette.ron}"
+        "L+ %h/.config/noctalia/templates/cosmic/v2-background.ron - - - - ${../../dotfiles/noctalia/templates/cosmic/v2-background.ron}"
+        "L+ %h/.config/noctalia/templates/cosmic/v2-accent.ron - - - - ${../../dotfiles/noctalia/templates/cosmic/v2-accent.ron}"
+        "L+ %h/.config/noctalia/templates/cosmic/v2-primary.ron - - - - ${../../dotfiles/noctalia/templates/cosmic/v2-primary.ron}"
+        "L+ %h/.config/noctalia/templates/cosmic/v2-secondary.ron - - - - ${../../dotfiles/noctalia/templates/cosmic/v2-secondary.ron}"
+        "L+ %h/.config/noctalia/templates/cosmic/term-schemes.ron - - - - ${../../dotfiles/noctalia/templates/cosmic/term-schemes.ron}"
+
+        # --- COSMIC apps static UX polish (colors are live-rendered by Noctalia templates above) ---
         "d %h/.config/cosmic/com.system76.CosmicTheme.Mode/v1 0755 - - -"
         "L+ %h/.config/cosmic/com.system76.CosmicTheme.Mode/v1/is_dark - - - - ${../../dotfiles/cosmic/is_dark}"
+        "d %h/.config/cosmic/com.system76.CosmicTheme.Dark/v2 0755 - - -"
+        "L+ %h/.config/cosmic/com.system76.CosmicTheme.Dark/v2/font - - - - ${../../dotfiles/cosmic/v2-font}"
+        "L+ %h/.config/cosmic/com.system76.CosmicTheme.Dark/v2/mono_font - - - - ${../../dotfiles/cosmic/v2-mono-font}"
+        "d %h/.config/cosmic/com.system76.CosmicTk/v1 0755 - - -"
+        "L+ %h/.config/cosmic/com.system76.CosmicTk/v1/show_minimize - - - - ${../../dotfiles/cosmic/tk-show-minimize}"
+        "L+ %h/.config/cosmic/com.system76.CosmicTk/v1/show_maximize - - - - ${../../dotfiles/cosmic/tk-show-maximize}"
+        "L+ %h/.config/cosmic/com.system76.CosmicTk/v1/header_size - - - - ${../../dotfiles/cosmic/tk-header-size}"
+        "d %h/.config/cosmic/com.system76.CosmicTerm/v1 0755 - - -"
+        "L+ %h/.config/cosmic/com.system76.CosmicTerm/v1/show_headerbar - - - - ${../../dotfiles/cosmic/term-show-headerbar}"
+        "L+ %h/.config/cosmic/com.system76.CosmicTerm/v1/syntax_theme_dark - - - - ${../../dotfiles/cosmic/term-syntax-theme-dark}"
+        "L+ %h/.config/cosmic/com.system76.CosmicTerm/v1/font_name - - - - ${../../dotfiles/cosmic/term-font-name}"
+        "L+ %h/.config/cosmic/com.system76.CosmicTerm/v1/font_size - - - - ${../../dotfiles/cosmic/term-font-size}"
+        "L+ %h/.config/cosmic/com.system76.CosmicTerm/v1/tab_new_inherit_working_directory - - - - ${../../dotfiles/cosmic/term-inherit-cwd}"
+
+        # --- Writable seed configs for Helix & btop (populated if absent so Noctalia hooks can update) ---
+        "d %h/.config/helix 0755 - - -"
+        "C %h/.config/helix/config.toml 0644 - - - ${../../dotfiles/helix/config.toml}"
+        "d %h/.config/btop 0755 - - -"
+        "C %h/.config/btop/btop.conf 0644 - - - ${../../dotfiles/btop/btop.conf}"
+
+        # --- mpv hardware decode & XDG default apps ---
         "d %h/.config/mpv 0755 - - -"
         "L+ %h/.config/mpv/mpv.conf - - - - ${mpvConfig}"
+        "L+ %h/.config/mimeapps.list - - - - ${../../dotfiles/xdg/mimeapps.list}"
       ]
       ++ lib.optional (cfg.hostNiriConfig != null)
         "L+ %h/.config/niri/host.kdl - - - - ${cfg.hostNiriConfig}";

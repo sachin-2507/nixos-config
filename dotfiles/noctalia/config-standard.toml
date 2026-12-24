@@ -6,6 +6,9 @@ order = [ "default" ]
 [bar.default]
 position = "top"
 thickness = 34
+background_opacity = 1.0
+border_width = 0.0
+shadow = false
 margin_edge = 0
 margin_ends = 0
 margin_opposite_edge = 0
@@ -14,23 +17,73 @@ radius_top_left = 0
 radius_top_right = 0
 radius_bottom_left = 0
 radius_bottom_right = 0
-padding = 12
+padding = 10
 widget_spacing = 8
-start = [ "launcher", "workspaces" ]
+font_weight = 500
+hover_highlight = true
+start = [
+    "launcher",
+    "workspaces",
+    "active_window",
+    "media",
+]
 center = [ "clock" ]
 end = [
-    "media",
     "tray",
     "notifications",
-    "clipboard",
-    "network",
     "bluetooth",
+    "network",
     "volume",
-    "brightness",
     "battery",
     "control-center",
     "session",
 ]
+
+[widget.workspaces]
+type = "workspaces"
+style = "focus_hint"
+hide_when_empty = true
+
+[widget.active_window]
+type = "active_window"
+display = "icon_and_text"
+show_empty_label = false
+max_length = 260.0
+min_length = 0.0
+
+[widget.media]
+type = "media"
+hide_when_idle = true
+show_progress = true
+max_length = 200.0
+min_length = 40.0
+
+[widget.notifications]
+type = "notifications"
+hide_when_no_unread = true
+
+[widget.bluetooth]
+type = "bluetooth"
+hide_when_no_connected_device = true
+
+[widget.network]
+type = "network"
+show_label = false
+
+[widget.volume]
+type = "volume"
+device = "output"
+show_label = false
+
+[widget.battery]
+type = "battery"
+display_mode = "graphic"
+label_content = "percent"
+
+[widget.clock]
+type = "clock"
+format = "{:%a %b %d  %H:%M}"
+tooltip_format = "{:%A, %d %B %Y}"
 
 [dock]
 enabled = false
@@ -40,9 +93,83 @@ enabled = true
 fingerprint = true
 lock_before_suspend = true
 
+[notification]
+position = "top_right"
+offset_x = 12
+offset_y = 10
+width = 350
+background_opacity = 0.96
+border = true
+group_by_app = true
+
 [osd]
 position = "top_center"
 position_vertical = "top_center"
+hide_delay_ms = 1200
+
+[shell]
+polkit_agent = true
+setup_wizard_enabled = false
+niri_overview_type_to_launch_enabled = true
+niri_overview_close_on_launch_enabled = true
+popup_borders = true
+popup_shadows = true
+
+[shell.greeter_sync]
+auto_sync = true
+
+[shell.panel]
+borders = true
+shadow = true
+launcher_placement = "floating"
+launcher_position = "center"
+control_center_placement = "attached"
+session_placement = "attached"
+
+[shell.screenshot]
+copy_to_clipboard = true
+save_to_file = true
+freeze_screen = true
+show_region_dimensions = true
+
+[shell.window_switcher]
+style = "carousel"
+mru = true
+show_app_icon = true
+show_caption = true
+show_count = true
 
 [theme]
 mode = "dark"
+source = "custom"
+custom_palette = "Obsidian"
+terminal_colors = "standard"
+sync_color_scheme = true
+
+[theme.templates]
+enable_builtin_templates = true
+builtin_ids = [ "niri", "gtk3", "gtk4", "helix", "btop" ]
+
+[theme.templates.user.cosmic_palette]
+input_path = "~/.config/noctalia/templates/cosmic/v2-palette.ron"
+output_path = "~/.config/cosmic/com.system76.CosmicTheme.Dark/v2/palette"
+
+[theme.templates.user.cosmic_background]
+input_path = "~/.config/noctalia/templates/cosmic/v2-background.ron"
+output_path = "~/.config/cosmic/com.system76.CosmicTheme.Dark/v2/background"
+
+[theme.templates.user.cosmic_accent]
+input_path = "~/.config/noctalia/templates/cosmic/v2-accent.ron"
+output_path = "~/.config/cosmic/com.system76.CosmicTheme.Dark/v2/accent"
+
+[theme.templates.user.cosmic_primary]
+input_path = "~/.config/noctalia/templates/cosmic/v2-primary.ron"
+output_path = "~/.config/cosmic/com.system76.CosmicTheme.Dark/v2/primary"
+
+[theme.templates.user.cosmic_secondary]
+input_path = "~/.config/noctalia/templates/cosmic/v2-secondary.ron"
+output_path = "~/.config/cosmic/com.system76.CosmicTheme.Dark/v2/secondary"
+
+[theme.templates.user.cosmic_term]
+input_path = "~/.config/noctalia/templates/cosmic/term-schemes.ron"
+output_path = "~/.config/cosmic/com.system76.CosmicTerm/v1/color_schemes_dark"

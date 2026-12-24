@@ -1,5 +1,6 @@
 // Shared Niri 26.04 configuration (Noctalia v5 + COSMIC apps).
 // Per-host outputs/tweaks live in ~/.config/niri/host.kdl (managed by NixOS).
+// Live palette colors are synced by Noctalia into ~/.config/niri/noctalia.kdl.
 // Personal live-reloading overrides can be placed in ~/.config/niri/local.kdl.
 // Note: Noctalia starts via systemd user unit (noctalia.service).
 // Note: xwayland-satellite launches on demand when an X11 app (e.g. Steam) starts.
@@ -25,36 +26,52 @@ input {
 }
 
 layout {
-    gaps 10
+    gaps 8
     center-focused-column "never"
 
     preset-column-widths {
         proportion 0.33333
         proportion 0.5
         proportion 0.66667
-        proportion 0.95
+        proportion 0.85
+        proportion 1.0
     }
 
     default-column-width { proportion 0.5; }
 
     focus-ring {
         width 2
-        active-color "#7fc8ff"
-        inactive-color "#404040"
+        active-color "#8ab4f8"
+        inactive-color "#24242b"
+        urgent-color "#f87171"
     }
 
     border {
         off
     }
 
+    tab-indicator {
+        width 4
+        gap 6
+        corner-radius 4
+        place-within-column
+        position "left"
+        active-color "#8ab4f8"
+        inactive-color "#2a2a33"
+        urgent-color "#f87171"
+    }
+
     shadow {
         on
-        softness 24
-        spread 4
-        offset x=0 y=4
-        color "#00000066"
+        softness 28
+        spread 3
+        offset x=0 y=6
+        color "#00000070"
     }
 }
+
+// Live-synced colors from Noctalia v5 (overrides static fallback ring/tab colors above)
+include optional=true "noctalia.kdl"
 
 prefer-no-csd
 
@@ -76,9 +93,26 @@ window-rule {
     clip-to-geometry true
 }
 
-// Float Firefox Picture-in-Picture
+// Wide default workspace width for browsers, IDEs, and gaming launchers
+window-rule {
+    match app-id=r#"^(antigravity-app|firefox|steam|org\.aurorasilicon\.Play)$"#
+    default-column-width { proportion 0.8; }
+}
+
+// Comfortable default width for image viewer
+window-rule {
+    match app-id=r#"^imv$"#
+    default-column-width { proportion 0.65; }
+}
+
+// Float Firefox Picture-in-Picture & utility windows
 window-rule {
     match app-id=r#"firefox$"# title="^Picture-in-Picture$"
+    open-floating true
+}
+
+window-rule {
+    match app-id=r#"^com\.github\.tchx84\.Flatseal$"#
     open-floating true
 }
 
@@ -88,29 +122,49 @@ debug {
 }
 
 binds {
-    // --- Help & Overview ---
+    // --- Help, Overview & Window Switcher ---
     Mod+Shift+Slash { show-hotkey-overlay; }
     Mod+O repeat=false { toggle-overview; }
     // Apple F3 (Mission Control) key
     XF86LaunchA repeat=false { toggle-overview; }
+    // MRU Visual Window Switcher (Noctalia Carousel)
+    Mod+Tab repeat=false hotkey-overlay-title="Window Switcher (Noctalia)" { spawn "noctalia" "msg" "window-switcher"; }
+    Alt+Tab repeat=false hotkey-overlay-title="Window Switcher (Noctalia)" { spawn "noctalia" "msg" "window-switcher"; }
+    Mod+Shift+Tab repeat=false hotkey-overlay-title="Window Switcher Reverse" { spawn "noctalia" "msg" "window-switcher" "all" "reverse"; }
+    Alt+Shift+Tab repeat=false hotkey-overlay-title="Window Switcher Reverse" { spawn "noctalia" "msg" "window-switcher" "all" "reverse"; }
 
     // --- Core Apps & Noctalia v5 Panels ---
+    Mod+Space hotkey-overlay-title="App Launcher (Noctalia)" { spawn "noctalia" "msg" "panel-toggle" "launcher"; }
+    Mod+D hotkey-overlay-title="App Launcher (Noctalia)" { spawn "noctalia" "msg" "panel-toggle" "launcher"; }
+    // Apple F4 (Spotlight) key
+    XF86Search hotkey-overlay-title="App Launcher (Noctalia)" { spawn "noctalia" "msg" "panel-toggle" "launcher"; }
     Mod+Return hotkey-overlay-title="Open Terminal (COSMIC Term)" { spawn "cosmic-term"; }
     Mod+T hotkey-overlay-title="Open Terminal (COSMIC Term)" { spawn "cosmic-term"; }
     Mod+E hotkey-overlay-title="Open Files (COSMIC Files)" { spawn "cosmic-files"; }
-    Mod+Space hotkey-overlay-title="App Launcher (Noctalia)" { spawn "noctalia" "msg" "panel-toggle" "launcher"; }
-    Mod+D hotkey-overlay-title="App Launcher (Noctalia)" { spawn "noctalia" "msg" "panel-toggle" "launcher"; }
+    Mod+B hotkey-overlay-title="Open Browser (Firefox)" { spawn "firefox"; }
+    Mod+A hotkey-overlay-title="Open Antigravity" { spawn "antigravity"; }
     Mod+S hotkey-overlay-title="Control Center (Noctalia)" { spawn "noctalia" "msg" "panel-toggle" "control-center"; }
     Mod+V hotkey-overlay-title="Clipboard History (Noctalia)" { spawn "noctalia" "msg" "panel-toggle" "clipboard"; }
     Mod+N hotkey-overlay-title="Notifications (Noctalia)" { spawn "noctalia" "msg" "panel-toggle" "notifications"; }
     Mod+Shift+Comma hotkey-overlay-title="Noctalia Settings" { spawn "noctalia" "msg" "settings-toggle"; }
     Mod+Shift+L hotkey-overlay-title="Lock Screen (Noctalia)" { spawn "noctalia" "msg" "session" "lock"; }
 
-    // --- Screenshots ---
-    Print { spawn "noctalia" "msg" "screenshot-region"; }
-    Mod+Shift+S { spawn "noctalia" "msg" "screenshot-region"; }
-    Ctrl+Print { spawn "noctalia" "msg" "screenshot-fullscreen"; }
-    Alt+Print { spawn "noctalia" "msg" "screenshot-window"; }
+    // --- Quick Utilities ---
+    Mod+Shift+C hotkey-overlay-title="Color Picker (Noctalia)" { spawn "noctalia" "msg" "color-pick"; }
+    Mod+Shift+I hotkey-overlay-title="Toggle Caffeine / Keep Awake" { spawn "noctalia" "msg" "caffeine-toggle"; }
+    Mod+Shift+D hotkey-overlay-title="Toggle Do Not Disturb" { spawn "noctalia" "msg" "notification-dnd-toggle"; }
+    // Apple F6 (Do Not Disturb) key
+    XF86NotificationCenter hotkey-overlay-title="Toggle Do Not Disturb" { spawn "noctalia" "msg" "notification-dnd-toggle"; }
+    Mod+Shift+P hotkey-overlay-title="Cycle Power Profile" { spawn "noctalia" "msg" "power-cycle"; }
+
+    // --- Screenshots (macOS + Linux Ergonomics) ---
+    Mod+Shift+3 hotkey-overlay-title="Screenshot Fullscreen" { spawn "noctalia" "msg" "screenshot-fullscreen"; }
+    Mod+Shift+4 hotkey-overlay-title="Screenshot Region" { spawn "noctalia" "msg" "screenshot-region"; }
+    Mod+Shift+5 hotkey-overlay-title="Screenshot Annotate" { spawn "noctalia" "msg" "screenshot-annotate"; }
+    Mod+Shift+S hotkey-overlay-title="Screenshot Region" { spawn "noctalia" "msg" "screenshot-region"; }
+    Print hotkey-overlay-title="Screenshot Region" { spawn "noctalia" "msg" "screenshot-region"; }
+    Ctrl+Print hotkey-overlay-title="Screenshot Fullscreen" { spawn "noctalia" "msg" "screenshot-fullscreen"; }
+    Alt+Print hotkey-overlay-title="Screenshot Window" { spawn "noctalia" "msg" "screenshot-window"; }
 
     // --- Hardware, Audio & Media Keys ---
     XF86AudioRaiseVolume allow-when-locked=true { spawn "noctalia" "msg" "volume-up"; }
@@ -206,16 +260,17 @@ binds {
     Mod+C       { center-column; }
     Mod+W       { toggle-column-tabbed-display; }
     Mod+Shift+Space { toggle-window-floating; }
-    Mod+Tab     { switch-focus-between-floating-and-tiling; }
+    Mod+Ctrl+Space  { switch-focus-between-floating-and-tiling; }
 
     Mod+Minus       { set-column-width "-10%"; }
     Mod+Equal       { set-column-width "+10%"; }
     Mod+Shift+Minus { set-window-height "-10%"; }
     Mod+Shift+Equal { set-window-height "+10%"; }
 
-    // --- Session ---
-    Mod+Shift+E { quit; }
-    Mod+Shift+P { power-off-monitors; }
+    // --- Session & Display Power ---
+    Mod+Shift+E hotkey-overlay-title="Session Menu (Noctalia)" { spawn "noctalia" "msg" "panel-toggle" "session"; }
+    Mod+Ctrl+Shift+E { quit; }
+    Mod+Ctrl+Shift+P { power-off-monitors; }
 }
 
 // Optional user-local overrides (untracked; live-reloaded by Niri without rebuilds)

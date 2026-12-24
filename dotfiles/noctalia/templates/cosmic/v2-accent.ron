@@ -1,0 +1,14 @@
+(
+    base: "{{colors.primary.default.hex}}FF",
+    hover: "{{colors.primary_fixed_dim.default.hex}}FF",
+    pressed: "{{colors.primary_container.default.hex}}FF",
+    selected: "{{colors.primary_fixed_dim.default.hex}}FF",
+    selected_text: "{{colors.primary.default.hex}}FF",
+    focus: "{{colors.primary.default.hex}}FF",
+    divider: "{{colors.on_primary.default.hex}}FF",
+    on: "{{colors.on_primary.default.hex}}FF",
+    disabled: "{{colors.primary.default.hex}}80",
+    on_disabled: "{{colors.on_primary.default.hex}}A6",
+    border: "{{colors.primary.default.hex}}FF",
+    disabled_border: "{{colors.primary.default.hex}}80",
+)

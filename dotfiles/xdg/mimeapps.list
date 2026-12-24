@@ -1,0 +1,44 @@
+[Default Applications]
+# Web & HTML
+x-scheme-handler/http=firefox.desktop
+x-scheme-handler/https=firefox.desktop
+x-scheme-handler/about=firefox.desktop
+x-scheme-handler/unknown=firefox.desktop
+text/html=firefox.desktop
+application/xhtml+xml=firefox.desktop
+
+# Folders
+inode/directory=com.system76.CosmicFiles.desktop
+
+# Text & Code
+text/plain=com.system76.CosmicEdit.desktop
+text/markdown=com.system76.CosmicEdit.desktop
+application/json=com.system76.CosmicEdit.desktop
+application/toml=com.system76.CosmicEdit.desktop
+application/xml=com.system76.CosmicEdit.desktop
+text/x-shellscript=com.system76.CosmicEdit.desktop
+text/x-nix=com.system76.CosmicEdit.desktop
+
+# Images (native Wayland imv)
+image/png=imv.desktop
+image/jpeg=imv.desktop
+image/webp=imv.desktop
+image/gif=imv.desktop
+image/svg+xml=imv.desktop
+image/avif=imv.desktop
+image/bmp=imv.desktop
+image/tiff=imv.desktop
+
+# Video & Audio (native Wayland mpv with AVD hardware decode)
+video/mp4=mpv.desktop
+video/x-matroska=mpv.desktop
+video/webm=mpv.desktop
+video/quicktime=mpv.desktop
+video/x-msvideo=mpv.desktop
+video/ogg=mpv.desktop
+audio/mpeg=mpv.desktop
+audio/flac=mpv.desktop
+audio/ogg=mpv.desktop
+audio/mp4=mpv.desktop
+audio/wav=mpv.desktop
+audio/opus=mpv.desktop

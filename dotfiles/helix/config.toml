@@ -1,0 +1,22 @@
+theme = "noctalia"
+
+[editor]
+line-number = "relative"
+cursorline = true
+true-color = true
+bufferline = "multiple"
+color-modes = true
+rulers = [100]
+
+[editor.cursor-shape]
+insert = "bar"
+normal = "block"
+select = "underline"
+
+[editor.indent-guides]
+render = true
+character = "▏"
+
+[editor.statusline]
+left = ["mode", "spinner", "file-name", "file-modification-indicator"]
+right = ["diagnostics", "selections", "position", "file-encoding", "file-type"]
