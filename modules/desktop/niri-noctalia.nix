@@ -27,6 +27,29 @@ let
     else
       ../../dotfiles/noctalia/config-standard.toml;
 
+  # Toggle top bar cleanly between Smart Auto-Hide (full height) and Pinned Mode
+  # (hides the physical MacBook notch behind a solid 37px Obsidian bar).
+  noctaliaToggleBarMode = pkgs.writeShellApplication {
+    name = "noctalia-toggle-bar-mode";
+    runtimeInputs = [ pkgs.noctalia ];
+    text = ''
+      current=$(noctalia msg config-get bar.default.smart_auto_hide 2>/dev/null | tr -d '[:space:]')
+      if [ "$current" = "true" ]; then
+        noctalia msg config-set bar.default.smart_auto_hide false >/dev/null
+        noctalia msg config-set bar.default.auto_hide false >/dev/null
+        noctalia msg config-set bar.default.reserve_space true >/dev/null
+        noctalia msg config-set bar.default.background_opacity 1.0 >/dev/null
+        noctalia msg osd-show pin "Bar Pinned" >/dev/null
+      else
+        noctalia msg config-set bar.default.reserve_space false >/dev/null
+        noctalia msg config-set bar.default.auto_hide false >/dev/null
+        noctalia msg config-set bar.default.smart_auto_hide true >/dev/null
+        noctalia msg config-set bar.default.background_opacity 0.94 >/dev/null
+        noctalia msg osd-show pinned-off "Bar Auto-Hide" >/dev/null
+      fi
+    '';
+  };
+
   mpvConfig = pkgs.writeText "mpv.conf" (
     if config.my.isAurora then
       ''
@@ -81,6 +104,8 @@ in
         # Fallback SVG icon theme + tiny CSS-only GTK3 theme for Noctalia dynamic GTK3/4 sync
         adwaita-icon-theme
         adw-gtk3
+        # Notch/bar mode toggle helper (Smart Auto-Hide <-> Pinned)
+        noctaliaToggleBarMode
       ])
       ++ (with cosmicPkgs; [
         # Pure Rust/Iced COSMIC apps (100% cached, zero Qt)

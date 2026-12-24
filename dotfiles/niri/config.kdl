@@ -27,7 +27,7 @@ input {
 
 layout {
     gaps 8
-    center-focused-column "never"
+    center-focused-column "on-overflow"
 
     preset-column-widths {
         proportion 0.33333
@@ -154,7 +154,7 @@ binds {
     Mod+Shift+L hotkey-overlay-title="Lock Screen (Noctalia)" { spawn "noctalia" "msg" "session" "lock"; }
 
     // --- Quick Utilities ---
-    Mod+Shift+B hotkey-overlay-title="Toggle Top Bar" { spawn "noctalia" "msg" "bar-toggle"; }
+    Mod+Shift+B hotkey-overlay-title="Toggle Top Bar Mode (Pinned / Auto-Hide)" { spawn "noctalia-toggle-bar-mode"; }
     Mod+Shift+C hotkey-overlay-title="Color Picker (Noctalia)" { spawn "noctalia" "msg" "color-pick"; }
     Mod+Shift+I hotkey-overlay-title="Toggle Caffeine / Keep Awake" { spawn "noctalia" "msg" "caffeine-toggle"; }
     Mod+Shift+D hotkey-overlay-title="Toggle Do Not Disturb" { spawn "noctalia" "msg" "notification-dnd-toggle"; }

@@ -28,7 +28,6 @@ widget_spacing = 8
 font_weight = 500
 hover_highlight = true
 start = [
-    "launcher",
     "workspaces",
     "media",
 ]
@@ -43,6 +42,15 @@ end = [
     "control-center",
     "session",
 ]
+
+[bar.default.dead_zone]
+click_through = false
+
+[bar.default.dead_zone.actions]
+left = "exec noctalia-toggle-bar-mode"
+right = "panel-toggle control-center home"
+scroll_up = "workspace-switch prev"
+scroll_down = "workspace-switch next"
 
 [widget.workspaces]
 type = "workspaces"
@@ -105,6 +113,8 @@ border_width = 1.0
 shadow = true
 compositor_blur = true
 icon_size = 44
+launcher_position = "start"
+launcher_icon = "grid-dots"
 magnification = true
 magnification_scale = 1.35
 show_running = true
@@ -119,10 +129,47 @@ pinned = [
     "steam",
 ]
 
+[hot_corners]
+enabled = true
+delay_ms = 180
+
+[hot_corners.top_left]
+action = "none"
+
+[hot_corners.top_right]
+action = "control-center"
+
+[hot_corners.bottom_left]
+action = "none"
+
+[hot_corners.bottom_right]
+action = "none"
+
+[idle]
+behavior_order = [ "lock", "screen-off", "lock-and-suspend" ]
+pre_action_fade_seconds = 2.0
+
+[idle.behavior.lock]
+action = "lock"
+enabled = true
+timeout = 300.0
+
+[idle.behavior.screen-off]
+action = "screen_off"
+enabled = true
+timeout = 360.0
+
+[idle.behavior.lock-and-suspend]
+action = "lock_and_suspend"
+enabled = true
+timeout = 900.0
+
 [lockscreen]
 enabled = true
 fingerprint = true
 lock_before_suspend = true
+blurred_desktop = true
+dnd = true
 
 [notification]
 position = "top_right"
