@@ -101,6 +101,7 @@ let
     name = "noctalia-caffeine-lid";
     runtimeInputs = [
       pkgs.coreutils
+      pkgs.glib
       pkgs.gnugrep
       pkgs.systemd
     ];
@@ -189,14 +190,13 @@ let
 
       trap sync_state USR1
       sync_state
-      # Event-driven watch on systemd-logind BlockInhibited property (0% CPU while idle).
-      busctl monitor --system \
-        --match "type='signal',sender='org.freedesktop.login1',path='/org/freedesktop/login1',interface='org.freedesktop.DBus.Properties',member='PropertiesChanged'" \
-        2>/dev/null | while IFS= read -r line; do
-          case "$line" in
-            *BlockInhibited*) sync_state ;;
-          esac
-        done
+      # Event-driven unprivileged D-Bus watch on systemd-logind (0% CPU while idle).
+      # Uses process substitution so `read` runs in the main shell and responds to SIGUSR1 immediately.
+      while IFS= read -r line; do
+        case "$line" in
+          *BlockInhibited*) sync_state ;;
+        esac
+      done < <(gdbus monitor --system --dest org.freedesktop.login1 --object-path /org/freedesktop/login1 2>/dev/null)
     '';
   };
 
