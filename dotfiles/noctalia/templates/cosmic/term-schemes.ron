@@ -1,5 +1,5 @@
 {
-    "Noctalia": (
+    0: (
         name: "Noctalia",
         foreground: "{{colors.terminal_foreground.default.hex}}",
         background: "{{colors.terminal_background.default.hex}}",
