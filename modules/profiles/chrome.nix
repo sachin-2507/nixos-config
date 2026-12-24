@@ -25,7 +25,6 @@ let
     commandLineArgs = lib.concatStringsSep " " [
       "--ozone-platform-hint=auto"
       "--ozone-platform=wayland"
-      "--enable-wayland-ime"
       "--enable-features=TouchpadOverscrollHistoryNavigation,AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,WaylandWindowDecorations"
       "--enable-gpu-rasterization"
       "--enable-zero-copy"
