@@ -2,6 +2,8 @@
 { config, lib, ... }:
 let
   inherit (lib) mkEnableOption mkOption types;
+  continuityDefault = config.my.continuity.enable;
+  passkeysDefault = config.my.passkeys.enable;
 in
 {
   options.my = {
@@ -142,6 +144,86 @@ in
         description = "Optional per-host Niri KDL snippet symlinked to ~/.config/niri/host.kdl.";
       };
     };
+
+    browsers.chrome.enable = mkEnableOption "Official Google Chrome (native Wayland HiDPI, VA-API, 2-finger macOS swipe, Bluetooth caBLE passkeys)";
+
+    passkeys = {
+      enable = mkEnableOption "Cross-platform FIDO2/WebAuthn passkey support (hardware keys + Bitwarden)";
+
+      bitwarden.enable = mkOption {
+        type = types.bool;
+        default = passkeysDefault;
+        description = "Install Bitwarden Desktop (Touch ID / Polkit unlock + SSH agent), rbw CLI, and auto-install Bitwarden browser extensions.";
+      };
+    };
+
+    continuity = {
+      enable = mkEnableOption "Cross-device Continuity & Sync suite (macOS / Linux / Android / iOS)";
+
+      localsend.enable = mkOption {
+        type = types.bool;
+        default = continuityDefault;
+        description = "LocalSend LAN file/text drops (AirDrop replacement across Mac, Linux, iOS, Android).";
+      };
+
+      valent.enable = mkOption {
+        type = types.bool;
+        default = continuityDefault;
+        description = "Valent zero-Qt KDE Connect client (Android/iOS clipboard, notifications, SMS, media control).";
+      };
+
+      tailscale.enable = mkOption {
+        type = types.bool;
+        default = continuityDefault;
+        description = "Tailscale WireGuard mesh VPN with non-root operator control for Noctalia UI toggling.";
+      };
+
+      syncthing = {
+        enable = mkOption {
+          type = types.bool;
+          default = continuityDefault;
+          description = "Syncthing E2E-encrypted peer-to-peer folder sync across Linux, macOS, Android, and iOS.";
+        };
+
+        autostart = mkOption {
+          type = types.bool;
+          default = false;
+          description = "Auto-start Syncthing at login (false = on-demand toggle in Noctalia Connect tab).";
+        };
+      };
+
+      lanMouse.enable = mkOption {
+        type = types.bool;
+        default = continuityDefault;
+        description = "lan-mouse pure-Rust Wayland software KVM (Universal Control across Mac, Linux, Windows).";
+      };
+
+      airplay.enable = mkOption {
+        type = types.bool;
+        default = continuityDefault;
+        description = "UxPlay on-demand AirPlay 2 receiver (mirror iPhone/iPad screen & audio to a Niri window).";
+      };
+
+      androidMirror.enable = mkOption {
+        type = types.bool;
+        default = continuityDefault;
+        description = "scrcpy + ADB udev rules for ultra-low-latency Android screen & audio mirroring.";
+      };
+
+      iosUsb.enable = mkOption {
+        type = types.bool;
+        default = continuityDefault;
+        description = "usbmuxd + libimobiledevice + ifuse + gvfs for USB-C iPhone/iPad access in COSMIC Files.";
+      };
+
+      cloudMount.enable = mkOption {
+        type = types.bool;
+        default = continuityDefault;
+        description = "rclone for on-demand Google Drive / OneDrive / S3 / WebDAV mounts.";
+      };
+    };
+
+    shell.modern.enable = mkEnableOption "Pure-Rust/Go modern shell (starship, atuin synced history, zoxide, fzf, rg, fd, eza, bat, mosh)";
 
     flatpak = {
       enable = mkEnableOption "Declarative Flathub remote and Flatpak app sync";

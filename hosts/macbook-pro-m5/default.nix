@@ -19,6 +19,11 @@
       hostNiriConfig = ./niri.kdl;
     };
 
+    browsers.chrome.enable = true;
+    passkeys.enable = true;
+    continuity.enable = true;
+    shell.modern.enable = true;
+
     flatpak = {
       enable = true;
       apps = [

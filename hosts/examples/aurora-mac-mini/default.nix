@@ -17,6 +17,11 @@
       # hostNiriConfig = ./niri.kdl; # Optional monitor mode/scale overrides
     };
 
+    browsers.chrome.enable = true;
+    passkeys.enable = true;
+    continuity.enable = true;
+    shell.modern.enable = true;
+
     flatpak = {
       enable = true;
       apps = [

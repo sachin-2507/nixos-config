@@ -1,13 +1,17 @@
 id = "aurora/controls"
-name = "System Controls"
-version = "1.0.0"
+name = "System & Connect"
+version = "1.1.0"
 plugin_api = 43
 author = "aurora"
 license = "MIT"
 dependencies = []
-tags = ["system", "controls"]
+tags = ["system", "controls", "continuity"]
 icon = "adjustments-horizontal"
-description = "Native runtime toggles for Auto-Brightness, True Tone, Top Bar, Bottom Dock, Lid Close, and Idle Sleep."
+description = "Native Obsidian hub for Auto-Brightness, True Tone, Bar/Dock, Lid Close, Idle Sleep, and Cross-Device Connect & Sync."
+
+[[widget]]
+id = "connect"
+entry = "widget-connect.luau"
 
 [[shortcut]]
 id = "true_tone"
@@ -21,6 +25,6 @@ entry = "shortcut-panel.luau"
 id = "panel"
 entry = "panel.luau"
 width = 460
-height = 675
+height = 715
 placement = "floating"
 position = "center"

@@ -11,6 +11,17 @@ let
   cfg = config.my.desktop.niriNoctalia;
   isLaptop = config.my.hardware.laptop;
   hasAmbient = config.my.ambientDisplay.enable;
+  cont = config.my.continuity;
+  hasConnect =
+    cont.enable
+    || cont.localsend.enable
+    || cont.valent.enable
+    || cont.tailscale.enable
+    || cont.syncthing.enable
+    || cont.lanMouse.enable
+    || cont.airplay.enable
+    || cont.androidMirror.enable
+    || config.my.passkeys.bitwarden.enable;
   wallpaperName = baseNameOf (toString cfg.wallpaper);
 
   # On Aurora hosts, evaluate standalone COSMIC Rust/Iced apps from the exact same
@@ -39,23 +50,30 @@ let
     inherit config lib pkgs;
   };
 
-  # Auto-size the native System Controls floating panel to match the cards shown on this host.
-  panelHeight =
+  # Auto-size the native System & Connect floating panel to match enabled tabs/cards.
+  systemTabHeight =
     290
     + (if hasAmbient then 220 else 0)
-    + (if isLaptop then 165 else 105);
+    + (if isLaptop then 165 else 105)
+    + (if hasConnect then 40 else 0);
+
+  panelHeight = if hasConnect then lib.max systemTabHeight 610 else systemTabHeight;
 
   controlsPluginToml = pkgs.writeText "plugin.toml" ''
     id = "aurora/controls"
-    name = "System Controls"
-    version = "1.0.0"
+    name = "System & Connect"
+    version = "1.1.0"
     plugin_api = 43
     author = "aurora"
     license = "MIT"
     dependencies = []
-    tags = ["system", "controls"]
+    tags = ["system", "controls", "continuity"]
     icon = "adjustments-horizontal"
-    description = "Native runtime toggles for Auto-Brightness, True Tone, Top Bar, Bottom Dock, Lid Close, and Idle Sleep."
+    description = "Native Obsidian hub for Auto-Brightness, True Tone, Bar/Dock, Lid Close, Idle Sleep, and Cross-Device Connect & Sync."
+
+    [[widget]]
+    id = "connect"
+    entry = "widget-connect.luau"
 
     [[shortcut]]
     id = "true_tone"
@@ -276,6 +294,7 @@ in
         "d %h/.config/noctalia/plugins/controls 0755 - - -"
         "L+ %h/.config/noctalia/plugins/catalog.toml - - - - ${../../dotfiles/noctalia/plugins/catalog.toml}"
         "L+ %h/.config/noctalia/plugins/controls/plugin.toml - - - - ${controlsPluginToml}"
+        "L+ %h/.config/noctalia/plugins/controls/widget-connect.luau - - - - ${../../dotfiles/noctalia/plugins/controls/widget-connect.luau}"
         "L+ %h/.config/noctalia/plugins/controls/panel.luau - - - - ${../../dotfiles/noctalia/plugins/controls/panel.luau}"
         "L+ %h/.config/noctalia/plugins/controls/shortcut-truetone.luau - - - - ${../../dotfiles/noctalia/plugins/controls/shortcut-truetone.luau}"
         "L+ %h/.config/noctalia/plugins/controls/shortcut-panel.luau - - - - ${../../dotfiles/noctalia/plugins/controls/shortcut-panel.luau}"

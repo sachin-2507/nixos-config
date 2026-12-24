@@ -10,6 +10,10 @@
     ./core/aurora-ambient.nix
     ./core/flatpak.nix
     ./desktop/niri-noctalia.nix
+    ./profiles/chrome.nix
+    ./profiles/passkeys.nix
+    ./profiles/continuity.nix
+    ./profiles/shell.nix
     ./profiles/antigravity.nix
     ./profiles/gaming.nix
     ./profiles/containers.nix

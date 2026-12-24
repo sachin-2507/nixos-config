@@ -10,6 +10,17 @@ let
   cfg = config.my.desktop.niriNoctalia;
   isLaptop = config.my.hardware.laptop;
   hasAmbient = config.my.ambientDisplay.enable;
+  cont = config.my.continuity;
+  hasConnect =
+    cont.enable
+    || cont.localsend.enable
+    || cont.valent.enable
+    || cont.tailscale.enable
+    || cont.syncthing.enable
+    || cont.lanMouse.enable
+    || cont.airplay.enable
+    || cont.androidMirror.enable
+    || config.my.passkeys.bitwarden.enable;
   tomlFormat = pkgs.formats.toml { };
 
   wallpaperName = baseNameOf (toString cfg.wallpaper);
@@ -19,6 +30,7 @@ let
       cfg.dockPinned
     else
       lib.optional config.programs.firefox.enable "firefox"
+      ++ lib.optional config.my.browsers.chrome.enable "google-chrome"
       ++ lib.optional config.my.antigravity.enable "antigravity-hub"
       ++ [
         "com.system76.CosmicTerm"
@@ -31,6 +43,9 @@ let
     [
       "tray"
       "notifications"
+    ]
+    ++ lib.optional hasConnect "plugin:aurora/controls:connect"
+    ++ [
       "bluetooth"
       "network"
       "volume"

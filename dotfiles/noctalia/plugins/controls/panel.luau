@@ -1,5 +1,6 @@
 --!nonstrict
--- System Controls Panel: native Obsidian hub for runtime toggles & Apple Silicon telemetry.
+-- System & Connect Hub: native Obsidian 2-tab panel for Apple Silicon telemetry,
+-- shell layout, power/lid controls, and cross-device Continuity & Passkey tools.
 -- Auto-adapts to Apple Silicon Macs, Linux laptops, and Linux desktops at runtime.
 
 local STATE_DIR = "~/.local/state/aurora-controls"
@@ -9,12 +10,30 @@ local LID_MODE_FILE = STATE_DIR .. "/lid_mode"
 local LEGACY_LID_FILE = STATE_DIR .. "/caffeine_lid"
 local RESET_FILE = STATE_DIR .. "/reset_offset"
 
+-- Hardware capabilities
 local alsDir: string? = nil
 local blDir = "/sys/class/backlight/apple-panel-bl"
 local hasAls = false
 local hasBattery = false
 local hasAuroraBless = false
 
+-- Continuity & Passkey capabilities (auto-detected)
+local hasTailscale = false
+local hasSyncthing = false
+local hasAirplay = false
+local hasLanMouse = false
+local hasLocalSend = false
+local localSendBin = "localsend_app"
+local hasValent = false
+local hasAndroidMirror = false
+local hasBitwarden = false
+local hasIosUsb = false
+local hasConnect = false
+
+-- Active UI tab ("system" | "connect")
+local activeTab = "system"
+
+-- System tab state
 local autoBrightness = true
 local trueTone = true
 local barModeIndex = 0 -- 0 = Smart Auto-Hide, 1 = Always Visible, 2 = Hidden
@@ -26,6 +45,15 @@ local luxText = "--"
 local ctText = "--"
 local blText = "--"
 local closeButton = true
+
+-- Connect tab live service state
+local tailscaleIp = ""
+local tailscaleState = "Off" -- "Running" | "Stopped" | "NeedsLogin" | "Off"
+local syncthingOn = false
+local airplayOn = false
+local lanMouseOn = false
+local connectPolling = false
+local connectRefreshSeq = 0
 
 local VISIBILITY_MODES = { "Smart Auto-Hide", "Always Visible", "Hidden" }
 local LID_MODES = { "Caffeine Guard", "Always Suspend", "Stay Awake" }
@@ -46,7 +74,12 @@ local function applyCommands(cmds: { { string } }, idx: number)
   end)
 end
 
-local function detectHardware()
+local function notifyBarRefresh()
+  connectRefreshSeq += 1
+  noctalia.state.set("connect_refresh", connectRefreshSeq)
+end
+
+local function detectCapabilities()
   hasAuroraBless = noctalia.commandExists("aurora-bless")
 
   -- Detect Apple Silicon ambient light + color temperature sensor & backlight
@@ -76,6 +109,32 @@ local function detectHardware()
       end
     end
   end
+
+  -- Detect installed Continuity & Passkey tools
+  hasTailscale = noctalia.commandExists("tailscale")
+  hasSyncthing = noctalia.commandExists("syncthing")
+  hasAirplay = noctalia.commandExists("uxplay")
+  hasLanMouse = noctalia.commandExists("lan-mouse")
+  if noctalia.commandExists("localsend_app") then
+    hasLocalSend = true
+    localSendBin = "localsend_app"
+  elseif noctalia.commandExists("localsend") then
+    hasLocalSend = true
+    localSendBin = "localsend"
+  end
+  hasValent = noctalia.commandExists("valent")
+  hasAndroidMirror = noctalia.commandExists("android-mirror")
+  hasBitwarden = noctalia.commandExists("bitwarden")
+  hasIosUsb = noctalia.commandExists("ifuse")
+
+  hasConnect = hasTailscale
+    or hasSyncthing
+    or hasAirplay
+    or hasLanMouse
+    or hasLocalSend
+    or hasValent
+    or hasAndroidMirror
+    or hasBitwarden
 end
 
 local function readFlag(path: string, defaultVal: boolean): boolean
@@ -116,7 +175,7 @@ local function readLidModeIndex(): number
   return 0
 end
 
-local function refreshLiveState()
+local function refreshSystemState()
   autoBrightness = readFlag(AB_FILE, true)
   trueTone = readFlag(TT_FILE, true)
   lidModeIndex = readLidModeIndex()
@@ -174,6 +233,45 @@ local function refreshLiveState()
       blText = "--"
     end
   end
+end
+
+local render: () -> ()
+
+local function pollConnectState()
+  if not hasConnect or connectPolling then
+    return
+  end
+  connectPolling = true
+
+  local cmd = {
+    "sh",
+    "-c",
+    table.concat({
+      if hasTailscale
+        then 'ts_ip=$(tailscale ip -4 2>/dev/null | head -n1 || true); ts_st=$(tailscale status --json 2>/dev/null | sed -n \'s/.*"BackendState":[[:space:]]*"\\([^"]*\\)".*/\\1/p\' | head -n1 || true)'
+        else 'ts_ip=""; ts_st=""',
+      if hasSyncthing then 'st=$(systemctl --user is-active syncthing.service 2>/dev/null || true)' else 'st=""',
+      if hasAirplay then 'ap=$(systemctl --user is-active uxplay-airplay.service 2>/dev/null || true)' else 'ap=""',
+      if hasLanMouse then 'lm=$(systemctl --user is-active lan-mouse.service 2>/dev/null || true)' else 'lm=""',
+      'printf "%s\\n%s\\n%s\\n%s\\n%s\\n" "$ts_ip" "$ts_st" "$st" "$ap" "$lm"',
+    }, "; "),
+  }
+
+  noctalia.runAsync(cmd, function(res)
+    connectPolling = false
+    if res.exitCode == 0 and res.stdout ~= nil then
+      local lines = {}
+      for line in string.gmatch(res.stdout .. "\n", "([^\n]*)\n") do
+        table.insert(lines, noctalia.string.trim(line))
+      end
+      tailscaleIp = lines[1] or ""
+      tailscaleState = if (lines[2] or "") ~= "" then lines[2] else "Off"
+      syncthingOn = (lines[3] == "active")
+      airplayOn = (lines[4] == "active")
+      lanMouseOn = (lines[5] == "active")
+    end
+    render()
+  end)
 end
 
 local function statChip(label: string, value: string, glyphName: string)
@@ -268,17 +366,24 @@ local function selectRow(
   })
 end
 
-local function render()
-  local headerItems: { UiNode } = {
-    ui.row({ align = "center", gap = 8, flexGrow = 1 }, {
-      ui.glyph({ name = "adjustments-horizontal", size = 18, color = "primary" }),
-      ui.label({ text = "System Controls", fontSize = 16, fontWeight = "semibold", color = "on_surface" }),
-    }),
-  }
-  if closeButton then
-    table.insert(headerItems, ui.button({ glyph = "x", variant = "ghost", controlSize = "sm", onClick = "onClose" }))
+local function activeConnectCount(): number
+  local n = 0
+  if tailscaleState == "Running" or tailscaleIp ~= "" then
+    n += 1
   end
+  if airplayOn then
+    n += 1
+  end
+  if syncthingOn then
+    n += 1
+  end
+  if lanMouseOn then
+    n += 1
+  end
+  return n
+end
 
+local function buildSystemSections(): { UiNode }
   local sections: { UiNode } = {}
 
   if hasAls then
@@ -365,6 +470,240 @@ local function render()
   ))
 
   table.insert(sections, card(if hasBattery then "Power & Lid" else "Power & Sleep", powerRows))
+  return sections
+end
+
+local function buildConnectSections(): { UiNode }
+  local sections: { UiNode } = {}
+
+  -- Card 1: Live toggleable background services
+  local serviceRows: { UiNode } = {}
+  local function pushServiceRow(node: UiNode)
+    if #serviceRows > 0 then
+      table.insert(serviceRows, ui.separator({ thickness = 1, color = "outline_variant" }))
+    end
+    table.insert(serviceRows, node)
+  end
+
+  if hasTailscale then
+    local tsActive = (tailscaleState == "Running" or tailscaleIp ~= "")
+    local tsSub = if tsActive and tailscaleIp ~= ""
+      then "Connected · " .. tailscaleIp
+      elseif tailscaleState == "NeedsLogin" then "Sign in to join your private mesh"
+      else "Disconnected (private WireGuard mesh)"
+    local loginBtn = if tailscaleState == "NeedsLogin"
+      then ui.button({
+        text = "Login",
+        variant = "ghost",
+        controlSize = "sm",
+        onClick = "onTailscaleLogin",
+      })
+      else nil
+    pushServiceRow(toggleRow(
+      "shield-lock",
+      "Tailscale Mesh",
+      tsSub,
+      tsActive,
+      "onToggleTailscale",
+      loginBtn
+    ))
+  end
+
+  if hasAirplay then
+    pushServiceRow(toggleRow(
+      "cast",
+      "AirPlay Receiver",
+      if airplayOn then "Ready for iPhone / iPad screen & audio" else "Off (0% RAM until toggled on)",
+      airplayOn,
+      "onToggleAirplay",
+      nil
+    ))
+  end
+
+  if hasSyncthing then
+    local uiBtn = if syncthingOn
+      then ui.button({
+        text = "Web UI",
+        variant = "ghost",
+        controlSize = "sm",
+        onClick = "onOpenSyncthing",
+      })
+      else nil
+    pushServiceRow(toggleRow(
+      "refresh",
+      "Syncthing Sync",
+      if syncthingOn then "Running · E2E folder sync active" else "Stopped (on-demand folder sync)",
+      syncthingOn,
+      "onToggleSyncthing",
+      uiBtn
+    ))
+  end
+
+  if hasLanMouse then
+    local cfgBtn = ui.button({
+      text = "Setup",
+      variant = "ghost",
+      controlSize = "sm",
+      tooltip = "Open lan-mouse GUI to configure Mac / Linux PC edges",
+      onClick = "onOpenLanMouse",
+    })
+    pushServiceRow(toggleRow(
+      "arrows-transfer-up-down",
+      "Universal Control",
+      if lanMouseOn then "Sharing cursor & keyboard across screens" else "Off (lan-mouse Wayland KVM)",
+      lanMouseOn,
+      "onToggleLanMouse",
+      cfgBtn
+    ))
+  end
+
+  if #serviceRows > 0 then
+    table.insert(sections, card("Live Services", serviceRows))
+  end
+
+  -- Card 2: 1-Click Quick Launchers (2-column grid so every tool is visible & 1 click away)
+  local quickItems: { UiNode } = {}
+  if hasLocalSend then
+    table.insert(quickItems, ui.button({
+      text = "LocalSend (AirDrop)",
+      glyph = "send",
+      variant = "secondary",
+      controlSize = "sm",
+      flexGrow = 1,
+      tooltip = "Send files & text across Mac, Linux, iOS, and Android",
+      onClick = "onLaunchLocalSend",
+    }))
+  end
+  if hasValent then
+    table.insert(quickItems, ui.button({
+      text = "Valent (Phone Sync)",
+      glyph = "device-mobile",
+      variant = "secondary",
+      controlSize = "sm",
+      flexGrow = 1,
+      tooltip = "Android & iOS clipboard, SMS, and notifications",
+      onClick = "onLaunchValent",
+    }))
+  end
+  if hasAndroidMirror then
+    table.insert(quickItems, ui.button({
+      text = "Mirror Android",
+      glyph = "device-mobile-share",
+      variant = "secondary",
+      controlSize = "sm",
+      flexGrow = 1,
+      tooltip = "Launch scrcpy over USB or Wi-Fi ADB",
+      onClick = "onLaunchAndroidMirror",
+    }))
+  end
+  if hasBitwarden then
+    table.insert(quickItems, ui.button({
+      text = "Bitwarden Vault",
+      glyph = "key",
+      variant = "secondary",
+      controlSize = "sm",
+      flexGrow = 1,
+      tooltip = "Passkeys, passwords, Touch ID unlock & SSH agent",
+      onClick = "onLaunchBitwarden",
+    }))
+  end
+
+  if #quickItems > 0 then
+    local gridRows: { UiNode } = {}
+    local i = 1
+    while i <= #quickItems do
+      if i + 1 <= #quickItems then
+        table.insert(gridRows, ui.row({ gap = 8 }, { quickItems[i], quickItems[i + 1] }))
+      else
+        table.insert(gridRows, ui.row({ gap = 8 }, { quickItems[i] }))
+      end
+      i += 2
+    end
+    table.insert(sections, card("Devices & Passkeys", gridRows))
+  end
+
+  -- Subtle discovery hint for automatic zero-UI integrations
+  local hints: { string } = {}
+  if hasIosUsb then
+    table.insert(hints, "Plug in iPhone/iPad via USB-C to browse files in COSMIC Files")
+  end
+  if hasBitwarden then
+    table.insert(hints, "Bitwarden passkeys are pre-installed in Firefox & Google Chrome")
+  end
+  if #hints > 0 then
+    table.insert(sections, ui.row({
+      gap = 8,
+      paddingH = 10,
+      paddingV = 8,
+      fill = "surface_container",
+      radius = 10,
+      border = "outline_variant",
+      borderWidth = 1,
+      align = "center",
+    }, {
+      ui.glyph({ name = "info-circle", size = 15, color = "primary" }),
+      ui.label({
+        text = table.concat(hints, " · "),
+        fontSize = 11,
+        color = "on_surface_variant",
+        flexGrow = 1,
+      }),
+    }))
+  end
+
+  return sections
+end
+
+render = function()
+  local headerTitle = if activeTab == "connect" then "Connect & Sync" else "System Controls"
+  local headerGlyph = if activeTab == "connect" then "devices" else "adjustments-horizontal"
+
+  local headerItems: { UiNode } = {
+    ui.row({ align = "center", gap = 8, flexGrow = 1 }, {
+      ui.glyph({ name = headerGlyph, size = 18, color = "primary" }),
+      ui.label({ text = headerTitle, fontSize = 16, fontWeight = "semibold", color = "on_surface" }),
+    }),
+  }
+  if closeButton then
+    table.insert(headerItems, ui.button({ glyph = "x", variant = "ghost", controlSize = "sm", onClick = "onClose" }))
+  end
+
+  local rootChildren: { UiNode } = {
+    ui.row({ align = "center", justify = "space_between", gap = 8 }, headerItems),
+  }
+
+  if hasConnect then
+    local liveCount = activeConnectCount()
+    local connectLabel = if liveCount > 0 then ("Connect (" .. tostring(liveCount) .. ")") else "Connect"
+    table.insert(rootChildren, ui.row({
+      gap = 4,
+      padding = 3,
+      fill = "surface_container",
+      radius = 10,
+      border = "outline_variant",
+      borderWidth = 1,
+    }, {
+      ui.button({
+        text = "System",
+        glyph = "adjustments-horizontal",
+        variant = if activeTab == "system" then "primary" else "ghost",
+        controlSize = "sm",
+        flexGrow = 1,
+        onClick = "onTabSystem",
+      }),
+      ui.button({
+        text = connectLabel,
+        glyph = "devices",
+        variant = if activeTab == "connect" then "primary" else "ghost",
+        controlSize = "sm",
+        flexGrow = 1,
+        onClick = "onTabConnect",
+      }),
+    }))
+  end
+
+  local sections = if activeTab == "connect" and hasConnect then buildConnectSections() else buildSystemSections()
+  table.insert(rootChildren, ui.scroll({ flexGrow = 1, gap = 12 }, sections))
 
   local footerButtons: { UiNode } = {
     ui.button({
@@ -376,7 +715,6 @@ local function render()
       onClick = "onOpenSettings",
     }),
   }
-
   if hasAuroraBless then
     table.insert(footerButtons, ui.button({
       text = "Boot macOS Next",
@@ -388,15 +726,12 @@ local function render()
       onClick = "onBootMacOS",
     }))
   end
+  table.insert(rootChildren, ui.row({ gap = 8 }, footerButtons))
 
-  panel.render(ui.column({ flexGrow = 1, gap = 14 }, {
-    ui.row({ align = "center", justify = "space_between", gap = 8 }, headerItems),
-    ui.scroll({ flexGrow = 1, gap = 12 }, sections),
-    ui.row({ gap = 8 }, footerButtons),
-  }))
+  panel.render(ui.column({ flexGrow = 1, gap = 12 }, rootChildren))
 end
 
-detectHardware()
+detectCapabilities()
 
 noctalia.state.watch("true_tone", function(val)
   if type(val) == "boolean" and val ~= trueTone then
@@ -405,9 +740,17 @@ noctalia.state.watch("true_tone", function(val)
   end
 end)
 
-function onOpen(_context)
+function onOpen(context)
   closeButton = noctalia.getSetting("shell.show_close_buttons") ~= false
-  refreshLiveState()
+  if context == "connect" and hasConnect then
+    activeTab = "connect"
+  elseif context == "system" then
+    activeTab = "system"
+  end
+  refreshSystemState()
+  if hasConnect then
+    pollConnectState()
+  end
   panel.setWantsSecondTicks(hasAls)
   render()
 end
@@ -417,10 +760,25 @@ function onClose()
 end
 
 function update()
-  refreshLiveState()
+  if activeTab == "system" then
+    refreshSystemState()
+    render()
+  end
+end
+
+function onTabSystem()
+  activeTab = "system"
+  refreshSystemState()
   render()
 end
 
+function onTabConnect()
+  activeTab = "connect"
+  render()
+  pollConnectState()
+end
+
+-- System tab handlers
 function onToggleAutoBrightness(value)
   autoBrightness = (value == "true")
   writeFlag(AB_FILE, autoBrightness)
@@ -527,6 +885,110 @@ function onIdleSleepChange(indexStr, _text)
     noctalia.osd.show("moon", "Idle Sleep: " .. label)
   end
   render()
+end
+
+-- Connect tab handlers
+function onToggleTailscale(value)
+  local wantOn = (value == "true")
+  if wantOn then
+    if tailscaleState == "NeedsLogin" then
+      onTailscaleLogin()
+      return
+    end
+    noctalia.runAsync({ "tailscale", "up" }, function(res)
+      if res.exitCode ~= 0 then
+        noctalia.notify("Tailscale", "Sign in required — opening Tailscale login in terminal.")
+        noctalia.runAsync({ "cosmic-term", "-e", "tailscale", "up" })
+      else
+        noctalia.osd.show("shield-lock", "Tailscale Connected")
+      end
+      pollConnectState()
+      notifyBarRefresh()
+    end)
+  else
+    noctalia.runAsync({ "tailscale", "down" }, function()
+      noctalia.osd.show("shield-lock", "Tailscale Disconnected", { inactive = true })
+      pollConnectState()
+      notifyBarRefresh()
+    end)
+  end
+end
+
+function onTailscaleLogin()
+  panel.close()
+  noctalia.runAsync({ "cosmic-term", "-e", "sh", "-c", "tailscale up; echo; read -p 'Press Enter to close...' _" })
+end
+
+function onToggleAirplay(value)
+  local wantOn = (value == "true")
+  airplayOn = wantOn
+  render()
+  local action = if wantOn then "start" else "stop"
+  noctalia.runAsync({ "systemctl", "--user", action, "uxplay-airplay.service" }, function()
+    noctalia.osd.show("cast", if wantOn then "AirPlay Receiver On" else "AirPlay Receiver Off", {
+      inactive = not wantOn,
+    })
+    pollConnectState()
+    notifyBarRefresh()
+  end)
+end
+
+function onToggleSyncthing(value)
+  local wantOn = (value == "true")
+  syncthingOn = wantOn
+  render()
+  local action = if wantOn then "start" else "stop"
+  noctalia.runAsync({ "systemctl", "--user", action, "syncthing.service" }, function()
+    noctalia.osd.show("refresh", if wantOn then "Syncthing Started" else "Syncthing Stopped", {
+      inactive = not wantOn,
+    })
+    pollConnectState()
+    notifyBarRefresh()
+  end)
+end
+
+function onOpenSyncthing()
+  panel.close()
+  noctalia.runAsync({ "xdg-open", "http://127.0.0.1:8384" })
+end
+
+function onToggleLanMouse(value)
+  local wantOn = (value == "true")
+  lanMouseOn = wantOn
+  render()
+  local action = if wantOn then "start" else "stop"
+  noctalia.runAsync({ "systemctl", "--user", action, "lan-mouse.service" }, function()
+    noctalia.osd.show("arrows-transfer-up-down", if wantOn then "Universal Control On" else "Universal Control Off", {
+      inactive = not wantOn,
+    })
+    pollConnectState()
+    notifyBarRefresh()
+  end)
+end
+
+function onOpenLanMouse()
+  panel.close()
+  noctalia.runAsync({ "lan-mouse" })
+end
+
+function onLaunchLocalSend()
+  panel.close()
+  noctalia.runAsync({ localSendBin })
+end
+
+function onLaunchValent()
+  panel.close()
+  noctalia.runAsync({ "valent" })
+end
+
+function onLaunchAndroidMirror()
+  panel.close()
+  noctalia.runAsync({ "android-mirror" })
+end
+
+function onLaunchBitwarden()
+  panel.close()
+  noctalia.runAsync({ "bitwarden" })
 end
 
 function onOpenSettings()
