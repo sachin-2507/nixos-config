@@ -39,7 +39,6 @@ end = [
     "network",
     "volume",
     "battery",
-    "control-center",
     "session",
 ]
 
@@ -47,8 +46,8 @@ end = [
 click_through = false
 
 [bar.default.dead_zone.actions]
-left = "exec noctalia-toggle-bar-mode"
-right = "panel-toggle control-center home"
+left = "panel-toggle control-center home"
+right = "panel-toggle aurora/controls:panel"
 scroll_up = "workspace-switch prev"
 scroll_down = "workspace-switch next"
 

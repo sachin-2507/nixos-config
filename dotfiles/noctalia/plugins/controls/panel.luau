@@ -15,7 +15,6 @@ local hasAuroraBless = false
 local autoBrightness = true
 local trueTone = true
 local caffeineLid = true
-local barPinned = false
 local dockModeIndex = 0 -- 0 = Smart Auto-Hide, 1 = Always Visible, 2 = Hidden
 
 local luxText = "--"
@@ -67,9 +66,6 @@ local function refreshLiveState()
   autoBrightness = readFlag(AB_FILE, true)
   trueTone = readFlag(TT_FILE, true)
   caffeineLid = readFlag(LID_FILE, true)
-
-  local smartBar = noctalia.getSetting("bar.default.smart_auto_hide")
-  barPinned = (smartBar == false)
 
   local dockEnabled = noctalia.getSetting("dock.enabled")
   local dockSmart = noctalia.getSetting("dock.smart_auto_hide")
@@ -215,15 +211,6 @@ local function render()
   end
 
   table.insert(sections, card("Shell & Layout", {
-    toggleRow(
-      if barPinned then "pin" else "layout-navbar",
-      "Pin Top Bar",
-      if barPinned then "Locked visible over notch strip" else "Smart auto-hide when windows open",
-      barPinned,
-      "onToggleBarPin",
-      nil
-    ),
-    ui.separator({ thickness = 1, color = "outline_variant" }),
     ui.row({ align = "center", gap = 10 }, {
       ui.glyph({ name = "layout-bottombar", size = 18, color = if dockModeIndex == 2 then "on_surface_variant" else "primary" }),
       ui.column({ flexGrow = 1, gap = 2 }, {
@@ -338,12 +325,6 @@ function onToggleTrueTone(value)
   noctalia.osd.show(if trueTone then "sun" else "sun-off", if trueTone then "True Tone On" else "True Tone Off", {
     inactive = not trueTone,
   })
-  render()
-end
-
-function onToggleBarPin(_value)
-  barPinned = not barPinned
-  noctalia.runAsync({ "noctalia-toggle-bar-mode" })
   render()
 end
 
