@@ -1,0 +1,9 @@
+// Per-host Niri configuration for 14-inch MacBook Pro M5 (J704)
+// Included by ~/.config/niri/config.kdl via `include optional=true "host.kdl"`
+
+output "eDP-1" {
+    mode "3024x1964@120.000"
+    scale 2
+    transform "normal"
+    variable-refresh-rate on-demand=true
+}

@@ -1,0 +1,48 @@
+# Noctalia v5 configuration for standard (non-notched) displays
+
+[bar]
+order = [ "default" ]
+
+[bar.default]
+position = "top"
+thickness = 34
+margin_edge = 0
+margin_ends = 0
+margin_opposite_edge = 0
+radius = 0
+radius_top_left = 0
+radius_top_right = 0
+radius_bottom_left = 0
+radius_bottom_right = 0
+padding = 12
+widget_spacing = 8
+start = [ "launcher", "workspaces" ]
+center = [ "clock" ]
+end = [
+    "media",
+    "tray",
+    "notifications",
+    "clipboard",
+    "network",
+    "bluetooth",
+    "volume",
+    "brightness",
+    "battery",
+    "control-center",
+    "session",
+]
+
+[dock]
+enabled = false
+
+[lockscreen]
+enabled = true
+fingerprint = true
+lock_before_suspend = true
+
+[osd]
+position = "top_center"
+position_vertical = "top_center"
+
+[theme]
+mode = "dark"

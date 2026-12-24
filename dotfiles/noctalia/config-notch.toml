@@ -1,0 +1,50 @@
+# Noctalia v5 configuration for notched Apple Silicon MacBooks
+# Matches 3024x1964 @ scale 2 -> 37px logical notch height with empty center.
+
+[bar]
+order = [ "default" ]
+
+[bar.default]
+position = "top"
+thickness = 37
+margin_edge = 0
+margin_ends = 0
+margin_opposite_edge = 0
+radius = 0
+radius_top_left = 0
+radius_top_right = 0
+radius_bottom_left = 0
+radius_bottom_right = 0
+padding = 12
+widget_spacing = 8
+start = [ "launcher", "workspaces" ]
+center = []
+end = [
+    "media",
+    "tray",
+    "notifications",
+    "clipboard",
+    "network",
+    "bluetooth",
+    "volume",
+    "brightness",
+    "battery",
+    "clock",
+    "control-center",
+    "session",
+]
+
+[dock]
+enabled = false
+
+[lockscreen]
+enabled = true
+fingerprint = true
+lock_before_suspend = true
+
+[osd]
+position = "bottom_center"
+position_vertical = "bottom_center"
+
+[theme]
+mode = "dark"
