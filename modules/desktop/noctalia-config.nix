@@ -253,6 +253,7 @@ tomlFormat.generate "noctalia-config.toml" {
       session_placement = "attached";
     };
     screenshot = {
+      directory = "~/Pictures/Screenshots";
       copy_to_clipboard = true;
       save_to_file = true;
       freeze_screen = true;

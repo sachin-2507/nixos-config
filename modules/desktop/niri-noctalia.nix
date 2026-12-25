@@ -367,9 +367,10 @@ in
     # Declaratively provision dotfiles, palettes, templates, and default apps for every user.
     systemd.user.tmpfiles.users = lib.genAttrs config.my.users (_: {
       rules = [
-        # --- Niri ---
+        # --- Niri & Screenshots directory ---
         "d %h/.config/niri 0755 - - -"
         "L+ %h/.config/niri/config.kdl - - - - ${../../dotfiles/niri/config.kdl}"
+        "d %h/Pictures/Screenshots 0755 - - -"
 
         # --- Noctalia v5 config, Obsidian custom palette & live COSMIC user templates ---
         "d %h/.config/noctalia 0755 - - -"

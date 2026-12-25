@@ -142,26 +142,7 @@ in
         enable = true;
         useRoutingFeatures = lib.mkDefault "both";
         openFirewall = true;
-      };
-
-      # Grant primary user Tailscale operator privileges so `tailscale up/down`
-      # works with one click from Noctalia's Connect tab without sudo prompts.
-      systemd.services.tailscale-operator = {
-        description = "Configure Tailscale non-root operator for ${primaryUser}";
-        after = [ "tailscaled.service" ];
-        wants = [ "tailscaled.service" ];
-        wantedBy = [ "multi-user.target" ];
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-          ExecStart = pkgs.writeShellScript "tailscale-set-operator" ''
-            for _ in 1 2 3 4 5 6 7 8 9 10; do
-              [ -S /run/tailscale/tailscaled.sock ] && break
-              sleep 0.5
-            done
-            ${pkgs.tailscale}/bin/tailscale set --operator=${primaryUser} || true
-          '';
-        };
+        extraSetFlags = [ "--operator=${primaryUser}" ];
       };
     })
 
