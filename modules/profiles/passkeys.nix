@@ -13,25 +13,16 @@ let
   cfg = config.my.passkeys;
   bw = cfg.bitwarden;
 
-  basePkgs =
-    if config.my.isAurora then
-      import pkgs.path {
-        system = pkgs.stdenv.hostPlatform.system;
-        config.allowUnfree = true;
-      }
-    else
-      pkgs;
-
   # Pass --gtk-version=4 to Bitwarden's Electron 45 runtime so native Wayland
   # file pickers (Choose File / Import / Export / Attachments) route cleanly
   # through xdg-desktop-portal-gtk on Niri (matching Google Chrome).
   bitwardenPkg = pkgs.symlinkJoin {
-    name = "bitwarden-desktop-${basePkgs.bitwarden-desktop.version}";
-    paths = [ basePkgs.bitwarden-desktop ];
+    name = "bitwarden-desktop-${pkgs.bitwarden-desktop.version}";
+    paths = [ pkgs.bitwarden-desktop ];
     nativeBuildInputs = [ pkgs.makeWrapper ];
     postBuild = ''
       rm -f "$out/bin/bitwarden"
-      makeWrapper "${basePkgs.bitwarden-desktop}/bin/bitwarden" "$out/bin/bitwarden" \
+      makeWrapper "${pkgs.bitwarden-desktop}/bin/bitwarden" "$out/bin/bitwarden" \
         --add-flags "--gtk-version=4"
     '';
   };
@@ -93,8 +84,12 @@ in
       (lib.mkIf bw.enable {
         environment.systemPackages = [
           bitwardenPkg
-          basePkgs.rbw
+          pkgs.rbw
         ];
+
+        # Disable GNOME's gcr-ssh-agent socket so it does not clobber SSH_AUTH_SOCK
+        # after ~/.config/environment.d/60-bitwarden-ssh.conf sets Bitwarden's agent.
+        services.gnome.gcr-ssh-agent.enable = lib.mkIf bw.sshAgent (lib.mkOverride 900 false);
 
         # Seed safe global preferences before Bitwarden starts on login.
         systemd.user.services.bitwarden-seed = {

@@ -4,21 +4,22 @@
 -- Auto-adapts to Apple Silicon Macs, Linux laptops, and Linux desktops at runtime.
 
 local STATE_DIR = "~/.local/state/aurora-controls"
-local AB_FILE = STATE_DIR .. "/auto_brightness"
 local TT_FILE = STATE_DIR .. "/true_tone"
 local LID_MODE_FILE = STATE_DIR .. "/lid_mode"
 local LEGACY_LID_FILE = STATE_DIR .. "/caffeine_lid"
-local RESET_FILE = STATE_DIR .. "/reset_offset"
 
 -- Hardware capabilities
 local alsDir: string? = nil
 local blDir = "/sys/class/backlight/apple-panel-bl"
 local hasAls = false
+local hasDisplayLight = false
+local hasTrueTone = false
 local hasBattery = false
 local hasAuroraBless = false
 
 -- Continuity & Passkey capabilities (auto-detected)
 local hasTailscale = false
+local hasAppleAirdrop = false
 local hasSyncthing = false
 local hasAirplay = false
 local hasLanMouse = false
@@ -27,6 +28,7 @@ local localSendBin = "localsend_app"
 local hasValent = false
 local hasAndroidMirror = false
 local hasBitwarden = false
+local hasAuroraFido = false
 local hasIosUsb = false
 local hasConnect = false
 
@@ -40,6 +42,7 @@ local barModeIndex = 0 -- 0 = Smart Auto-Hide, 1 = Always Visible, 2 = Hidden
 local dockModeIndex = 0 -- 0 = Smart Auto-Hide, 1 = Always Visible, 2 = Hidden
 local lidModeIndex = 0 -- 0 = Caffeine Guard, 1 = Always Suspend, 2 = Stay Awake
 local idleSleepIndex = 0 -- 0 = 15 min, 1 = 30 min, 2 = 1 hour, 3 = Never
+local systemServicePolling = false
 
 local luxText = "--"
 local ctText = "--"
@@ -49,10 +52,14 @@ local closeButton = true
 -- Connect tab live service state
 local tailscaleIp = ""
 local tailscaleState = "Off" -- "Running" | "Stopped" | "NeedsLogin" | "Off"
+local appleAirdropOn = false
+local appleAirdropRem = 0
+local appleAirdropBusy = false
 local syncthingOn = false
 local airplayOn = false
 local lanMouseOn = false
 local sshAgentActive = false
+local auroraFidoActive = false
 local connectPolling = false
 local connectRefreshSeq = 0
 
@@ -66,13 +73,15 @@ local LID_SUBTITLES = {
 }
 local IDLE_SLEEP_MODES = { "15 min", "30 min", "1 hour", "Never" }
 
-local function applyCommands(cmds: { { string } }, idx: number)
-  if idx > #cmds then
-    return
+-- Run multiple `noctalia msg config-set` updates in ONE detached shell process so that
+-- Noctalia hot-reloading this Lua plugin after the first changed setting never interrupts
+-- the remaining updates (e.g. toggling smart_auto_hide + reserve_space atomically).
+local function applyConfigSets(entries: { { string } })
+  local parts: { string } = {}
+  for _, kv in entries do
+    table.insert(parts, "noctalia msg config-set " .. kv[1] .. " " .. kv[2])
   end
-  noctalia.runAsync(cmds[idx], function()
-    applyCommands(cmds, idx + 1)
-  end)
+  noctalia.runAsync({ "sh", "-c", table.concat(parts, "; ") })
 end
 
 local function notifyBarRefresh()
@@ -82,6 +91,8 @@ end
 
 local function detectCapabilities()
   hasAuroraBless = noctalia.commandExists("aurora-bless")
+  hasDisplayLight = noctalia.commandExists("aurora-display-light")
+  hasTrueTone = noctalia.commandExists("aurora-ambient")
 
   -- Detect Apple Silicon ambient light + color temperature sensor & backlight
   local iioEntries = noctalia.listDir("/sys/bus/iio/devices")
@@ -113,6 +124,7 @@ local function detectCapabilities()
 
   -- Detect installed Continuity & Passkey tools
   hasTailscale = noctalia.commandExists("tailscale")
+  hasAppleAirdrop = noctalia.commandExists("omdrop-discoverable")
   hasSyncthing = noctalia.commandExists("syncthing")
   hasAirplay = noctalia.commandExists("uxplay")
   hasLanMouse = noctalia.commandExists("lan-mouse")
@@ -126,9 +138,11 @@ local function detectCapabilities()
   hasValent = noctalia.commandExists("valent")
   hasAndroidMirror = noctalia.commandExists("android-mirror")
   hasBitwarden = noctalia.commandExists("bitwarden")
+  hasAuroraFido = noctalia.commandExists("aurora-fido")
   hasIosUsb = noctalia.commandExists("ifuse")
 
   hasConnect = hasTailscale
+    or hasAppleAirdrop
     or hasSyncthing
     or hasAirplay
     or hasLanMouse
@@ -176,8 +190,21 @@ local function readLidModeIndex(): number
   return 0
 end
 
+local render: () -> ()
+
+local function pollSystemServices()
+  if not hasDisplayLight or systemServicePolling then
+    return
+  end
+  systemServicePolling = true
+  noctalia.runAsync({ "systemctl", "--user", "is-active", "aurora-display-light.service" }, function(res)
+    systemServicePolling = false
+    autoBrightness = (res.exitCode == 0 and noctalia.string.trim(res.stdout or "") == "active")
+    render()
+  end)
+end
+
 local function refreshSystemState()
-  autoBrightness = readFlag(AB_FILE, true)
   trueTone = readFlag(TT_FILE, true)
   lidModeIndex = readLidModeIndex()
 
@@ -236,8 +263,6 @@ local function refreshSystemState()
   end
 end
 
-local render: () -> ()
-
 local function pollConnectState()
   if not hasConnect or connectPolling then
     return
@@ -251,11 +276,15 @@ local function pollConnectState()
       if hasTailscale
         then 'ts_ip=$(tailscale ip -4 2>/dev/null | head -n1 || true); ts_st=$(tailscale status --json 2>/dev/null | sed -n \'s/.*"BackendState":[[:space:]]*"\\([^"]*\\)".*/\\1/p\' | head -n1 || true)'
         else 'ts_ip=""; ts_st=""',
+      if hasAppleAirdrop
+        then 'ad_j=$(omdrop-discoverable status --json 2>/dev/null || true); ad_v=$(printf "%s" "$ad_j" | sed -n \'s/.*"visible":[[:space:]]*\\([a-z]*\\).*/\\1/p\' | head -n1 || true); ad_r=$(printf "%s" "$ad_j" | sed -n \'s/.*"remaining":[[:space:]]*\\([0-9]*\\).*/\\1/p\' | head -n1 || true)'
+        else 'ad_v=""; ad_r=""',
       if hasSyncthing then 'st=$(systemctl --user is-active syncthing.service 2>/dev/null || true)' else 'st=""',
       if hasAirplay then 'ap=$(systemctl --user is-active uxplay-airplay.service 2>/dev/null || true)' else 'ap=""',
       if hasLanMouse then 'lm=$(systemctl --user is-active lan-mouse.service 2>/dev/null || true)' else 'lm=""',
       if hasBitwarden then 'sa=$([ -S "$HOME/.bitwarden-ssh-agent.sock" ] && echo active || echo off)' else 'sa=""',
-      'printf "%s\\n%s\\n%s\\n%s\\n%s\\n%s\\n" "$ts_ip" "$ts_st" "$st" "$ap" "$lm" "$sa"',
+      if hasAuroraFido then 'fi=$(systemctl is-active aurora-fido.service 2>/dev/null || true)' else 'fi=""',
+      'printf "%s\\n%s\\n%s\\n%s\\n%s\\n%s\\n%s\\n%s\\n%s\\n" "$ts_ip" "$ts_st" "$ad_v" "$ad_r" "$st" "$ap" "$lm" "$sa" "$fi"',
     }, "; "),
   }
 
@@ -268,10 +297,13 @@ local function pollConnectState()
       end
       tailscaleIp = lines[1] or ""
       tailscaleState = if (lines[2] or "") ~= "" then lines[2] else "Off"
-      syncthingOn = (lines[3] == "active")
-      airplayOn = (lines[4] == "active")
-      lanMouseOn = (lines[5] == "active")
-      sshAgentActive = (lines[6] == "active")
+      appleAirdropOn = (lines[3] == "true")
+      appleAirdropRem = tonumber(lines[4] or "0") or 0
+      syncthingOn = (lines[5] == "active")
+      airplayOn = (lines[6] == "active")
+      lanMouseOn = (lines[7] == "active")
+      sshAgentActive = (lines[8] == "active")
+      auroraFidoActive = (lines[9] == "active")
     end
     render()
   end)
@@ -374,6 +406,9 @@ local function activeConnectCount(): number
   if tailscaleState == "Running" or tailscaleIp ~= "" then
     n += 1
   end
+  if appleAirdropOn then
+    n += 1
+  end
   if airplayOn then
     n += 1
   end
@@ -396,33 +431,40 @@ local function buildSystemSections(): { UiNode }
       statChip("Display", blText, "device-laptop"),
     }))
 
-    local resetBtn = ui.button({
-      text = "Reset",
-      variant = "ghost",
-      controlSize = "sm",
-      tooltip = "Clear manual F1/F2 offset and match room light now",
-      onClick = "onResetBrightness",
-    })
-
-    table.insert(sections, card("Display & Ambient", {
-      toggleRow(
+    local displayRows: { UiNode } = {}
+    if hasDisplayLight then
+      local resetBtn = ui.button({
+        text = "Reset",
+        variant = "ghost",
+        controlSize = "sm",
+        tooltip = "Clear Aurora learned brightness curve and reset to default",
+        onClick = "onResetBrightness",
+      })
+      table.insert(displayRows, toggleRow(
         "brightness-auto",
         "Auto-Brightness",
-        "Adaptive curve with F1/F2 offset memory",
+        "Aurora native sensor curve with learning",
         autoBrightness,
         "onToggleAutoBrightness",
         resetBtn
-      ),
-      ui.separator({ thickness = 1, color = "outline_variant" }),
-      toggleRow(
+      ))
+    end
+    if hasTrueTone then
+      if #displayRows > 0 then
+        table.insert(displayRows, ui.separator({ thickness = 1, color = "outline_variant" }))
+      end
+      table.insert(displayRows, toggleRow(
         if trueTone then "sun" else "sun-off",
         "True Tone",
         "Subtle ambient white point (yields to Night Light)",
         trueTone,
         "onToggleTrueTone",
         nil
-      ),
-    }))
+      ))
+    end
+    if #displayRows > 0 then
+      table.insert(sections, card("Display & Ambient", displayRows))
+    end
   end
 
   table.insert(sections, card("Shell & Layout", {
@@ -512,6 +554,22 @@ local function buildConnectSections(): { UiNode }
     ))
   end
 
+  if hasAppleAirdrop then
+    local remMin = math.max(1, math.floor((appleAirdropRem + 59) / 60))
+    local adSub = if appleAirdropBusy
+      then "Starting native AWDL radio window…"
+      elseif appleAirdropOn then string.format("Discoverable (~%d min left) · saves to ~/Downloads", remMin)
+      else "Off (10-min native Apple AWDL window)"
+    pushServiceRow(toggleRow(
+      "broadcast",
+      "Apple AirDrop",
+      adSub,
+      appleAirdropOn,
+      "onToggleAppleAirdrop",
+      nil
+    ))
+  end
+
   if hasAirplay then
     pushServiceRow(toggleRow(
       "cast",
@@ -568,7 +626,7 @@ local function buildConnectSections(): { UiNode }
   local quickItems: { UiNode } = {}
   if hasLocalSend then
     table.insert(quickItems, ui.button({
-      text = "LocalSend (AirDrop)",
+      text = "LocalSend (LAN Drop)",
       glyph = "send",
       variant = "secondary",
       controlSize = "sm",
@@ -625,15 +683,18 @@ local function buildConnectSections(): { UiNode }
     table.insert(sections, card("Devices & Passkeys", gridRows))
   end
 
-  -- Subtle discovery hint for automatic zero-UI integrations
+  -- Subtle discovery hint for automatic zero-UI hardware & OS integrations
   local hints: { string } = {}
+  if auroraFidoActive then
+    table.insert(hints, "Secure Enclave Touch ID FIDO2 active")
+  end
   if sshAgentActive then
-    table.insert(hints, "Bitwarden Touch ID SSH Agent active")
-  elseif hasBitwarden then
-    table.insert(hints, "Bitwarden passkeys are pre-installed in Firefox & Chrome")
+    table.insert(hints, "Bitwarden SSH Agent active")
+  elseif hasBitwarden and not auroraFidoActive then
+    table.insert(hints, "Bitwarden passkeys pre-installed in Firefox & Chrome")
   end
   if hasIosUsb then
-    table.insert(hints, "USB-C iPhone/iPad files mount automatically in COSMIC Files")
+    table.insert(hints, "USB-C iPhone/iPad mounts in COSMIC Files")
   end
   if #hints > 0 then
     table.insert(sections, ui.row({
@@ -760,6 +821,7 @@ function onOpen(context)
     activeTab = "system"
   end
   refreshSystemState()
+  pollSystemServices()
   if hasConnect then
     pollConnectState()
   end
@@ -789,6 +851,7 @@ end
 function onTabSystem()
   activeTab = "system"
   refreshSystemState()
+  pollSystemServices()
   render()
 end
 
@@ -800,18 +863,27 @@ end
 
 -- System tab handlers
 function onToggleAutoBrightness(value)
-  autoBrightness = (value == "true")
-  writeFlag(AB_FILE, autoBrightness)
-  noctalia.osd.show("brightness-auto", if autoBrightness then "Auto-Brightness On" else "Auto-Brightness Off", {
-    inactive = not autoBrightness,
-  })
+  local wantOn = (value == "true")
+  autoBrightness = wantOn
   render()
+  local script = if wantOn
+    then "systemctl --user unmask aurora-display-light.service >/dev/null 2>&1 || true; systemctl --user start aurora-display-light.service"
+    else "systemctl --user stop aurora-display-light.service; systemctl --user mask aurora-display-light.service >/dev/null 2>&1 || true"
+  noctalia.runAsync({ "sh", "-c", script }, function()
+    noctalia.osd.show("brightness-auto", if wantOn then "Auto-Brightness On" else "Auto-Brightness Off", {
+      inactive = not wantOn,
+    })
+    pollSystemServices()
+  end)
 end
 
 function onResetBrightness()
-  noctalia.mkdirAll(STATE_DIR)
-  noctalia.writeFile(RESET_FILE, "1\n")
-  noctalia.osd.show("brightness-auto", "Brightness Curve Reset")
+  local script = 'rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/aurora-display-light/learned"; '
+    .. 'if systemctl --user is-active --quiet aurora-display-light.service; then '
+    .. 'systemctl --user restart aurora-display-light.service; fi'
+  noctalia.runAsync({ "sh", "-c", script }, function()
+    noctalia.osd.show("brightness-auto", "Brightness Curve Reset")
+  end)
 end
 
 function onToggleTrueTone(value)
@@ -834,24 +906,24 @@ function onBarModeChange(indexStr, _text)
   -- non-notched displays (thickness != 37) reserve space directly in Always Visible mode.
   local isNotched = (tonumber(noctalia.getSetting("bar.default.thickness") or 0) == 37)
   if idx == 0 then
-    applyCommands({
-      { "noctalia", "msg", "config-set", "bar.default.enabled", "true" },
-      { "noctalia", "msg", "config-set", "bar.default.auto_hide", "false" },
-      { "noctalia", "msg", "config-set", "bar.default.smart_auto_hide", "true" },
-      { "noctalia", "msg", "config-set", "bar.default.reserve_space", "false" },
-    }, 1)
+    applyConfigSets({
+      { "bar.default.enabled", "true" },
+      { "bar.default.auto_hide", "false" },
+      { "bar.default.smart_auto_hide", "true" },
+      { "bar.default.reserve_space", "false" },
+    })
   elseif idx == 1 then
-    applyCommands({
-      { "noctalia", "msg", "config-set", "bar.default.enabled", "true" },
-      { "noctalia", "msg", "config-set", "bar.default.auto_hide", "false" },
-      { "noctalia", "msg", "config-set", "bar.default.smart_auto_hide", "false" },
-      { "noctalia", "msg", "config-set", "bar.default.reserve_space", if isNotched then "false" else "true" },
-    }, 1)
+    applyConfigSets({
+      { "bar.default.enabled", "true" },
+      { "bar.default.auto_hide", "false" },
+      { "bar.default.smart_auto_hide", "false" },
+      { "bar.default.reserve_space", if isNotched then "false" else "true" },
+    })
   else
-    applyCommands({
-      { "noctalia", "msg", "config-set", "bar.default.enabled", "false" },
-      { "noctalia", "msg", "config-set", "bar.default.reserve_space", "false" },
-    }, 1)
+    applyConfigSets({
+      { "bar.default.enabled", "false" },
+      { "bar.default.reserve_space", "false" },
+    })
   end
   render()
 end
@@ -860,24 +932,24 @@ function onDockModeChange(indexStr, _text)
   local idx = tonumber(indexStr) or 0
   dockModeIndex = idx
   if idx == 0 then
-    applyCommands({
-      { "noctalia", "msg", "config-set", "dock.enabled", "true" },
-      { "noctalia", "msg", "config-set", "dock.auto_hide", "false" },
-      { "noctalia", "msg", "config-set", "dock.smart_auto_hide", "true" },
-      { "noctalia", "msg", "config-set", "dock.reserve_space", "false" },
-    }, 1)
+    applyConfigSets({
+      { "dock.enabled", "true" },
+      { "dock.auto_hide", "false" },
+      { "dock.smart_auto_hide", "true" },
+      { "dock.reserve_space", "false" },
+    })
   elseif idx == 1 then
-    applyCommands({
-      { "noctalia", "msg", "config-set", "dock.enabled", "true" },
-      { "noctalia", "msg", "config-set", "dock.auto_hide", "false" },
-      { "noctalia", "msg", "config-set", "dock.smart_auto_hide", "false" },
-      { "noctalia", "msg", "config-set", "dock.reserve_space", "true" },
-    }, 1)
+    applyConfigSets({
+      { "dock.enabled", "true" },
+      { "dock.auto_hide", "false" },
+      { "dock.smart_auto_hide", "false" },
+      { "dock.reserve_space", "true" },
+    })
   else
-    applyCommands({
-      { "noctalia", "msg", "config-set", "dock.enabled", "false" },
-      { "noctalia", "msg", "config-set", "dock.reserve_space", "false" },
-    }, 1)
+    applyConfigSets({
+      { "dock.enabled", "false" },
+      { "dock.reserve_space", "false" },
+    })
   end
   render()
 end
@@ -900,17 +972,17 @@ function onIdleSleepChange(indexStr, _text)
   local idx = tonumber(indexStr) or 0
   idleSleepIndex = idx
   if idx == 3 then
-    applyCommands({
-      { "noctalia", "msg", "config-set", "idle.behavior.lock-and-suspend.enabled", "false" },
-    }, 1)
+    applyConfigSets({
+      { "idle.behavior.lock-and-suspend.enabled", "false" },
+    })
     noctalia.osd.show("moon", "Idle Sleep: Never", { inactive = true })
   else
     local secs = if idx == 1 then "1800.0" elseif idx == 2 then "3600.0" else "900.0"
     local label = IDLE_SLEEP_MODES[idx + 1] or "15 min"
-    applyCommands({
-      { "noctalia", "msg", "config-set", "idle.behavior.lock-and-suspend.enabled", "true" },
-      { "noctalia", "msg", "config-set", "idle.behavior.lock-and-suspend.timeout", secs },
-    }, 1)
+    applyConfigSets({
+      { "idle.behavior.lock-and-suspend.enabled", "true" },
+      { "idle.behavior.lock-and-suspend.timeout", secs },
+    })
     noctalia.osd.show("moon", "Idle Sleep: " .. label)
   end
   render()
@@ -946,6 +1018,33 @@ end
 function onTailscaleLogin()
   panel.close()
   noctalia.runAsync({ "cosmic-term", "-e", "sh", "-c", "tailscale up; echo; read -p 'Press Enter to close...' _" })
+end
+
+function onToggleAppleAirdrop(value)
+  local wantOn = (value == "true")
+  appleAirdropBusy = true
+  appleAirdropOn = wantOn
+  render()
+  local script = if wantOn
+    then 'bin=$(readlink -f "$(command -v omdrop-discoverable)"); pkexec "$bin" start 600; rc=$?; '
+      .. 'if [ "$rc" -eq 0 ] || [ "$rc" -eq 5 ]; then systemctl --user start airdrop-receiver.service; else exit "$rc"; fi'
+    else 'bin=$(readlink -f "$(command -v omdrop-discoverable)"); systemctl --user stop airdrop-receiver.service >/dev/null 2>&1 || true; pkexec "$bin" stop'
+  noctalia.runAsync({ "sh", "-c", script }, function(res)
+    appleAirdropBusy = false
+    if res.exitCode == 0 then
+      noctalia.osd.show("broadcast", if wantOn then "Apple AirDrop On (10 min)" else "Apple AirDrop Off", {
+        inactive = not wantOn,
+      })
+    elseif res.exitCode ~= 126 then
+      local msg = noctalia.string.trim(if (res.stderr or "") ~= "" then res.stderr else (res.stdout or ""))
+      if msg == "" then
+        msg = "Could not toggle Apple AirDrop radio window."
+      end
+      noctalia.notifyError("Apple AirDrop", msg)
+    end
+    pollConnectState()
+    notifyBarRefresh()
+  end)
 end
 
 function onToggleAirplay(value)

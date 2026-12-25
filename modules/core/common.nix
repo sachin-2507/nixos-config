@@ -121,23 +121,22 @@ let
       elif [ -d /sys/class/power_supply/macsmc-battery ]; then
         printf "  Lid Mode   : caffeine (default)\n"
       fi
-      if [ -S "$HOME/.bitwarden-ssh-agent.sock" ]; then
-        printf "  SSH Agent  : Bitwarden (~/.bitwarden-ssh-agent.sock)\n"
-      else
-        printf "  SSH Agent  : %s\n" "''${SSH_AUTH_SOCK:-unset}"
-      fi
+      printf "  SSH Agent  : %s\n" "''${SSH_AUTH_SOCK:-unset}"
       if command -v tailscale >/dev/null 2>&1; then
         ts_ip="$(tailscale ip -4 2>/dev/null | head -n1 || true)"
         printf "  Tailscale  : %s\n" "''${ts_ip:-disconnected}"
       fi
       echo ""
       echo "=== Services ==="
-      for u in noctalia aurora-ambient noctalia-caffeine-lid valent bitwarden; do
+      for u in noctalia aurora-display-light aurora-ambient noctalia-caffeine-lid bitwarden; do
         if systemctl --user list-unit-files "$u.service" 2>/dev/null | grep -q "$u.service"; then
           printf "  user/%-24s %s\n" "$u" "$(systemctl --user is-active "$u.service" 2>/dev/null || true)"
         fi
       done
-      for s in tailscaled avahi-daemon usbmuxd power-profiles-daemon automatic-timezoned; do
+      if command -v valent >/dev/null 2>&1; then
+        printf "  user/%-24s %s\n" "valent (xdg-autostart)" "$(systemctl --user is-active app-ca.andyholmes.Valent-autostart@autostart.service 2>/dev/null || echo inactive)"
+      fi
+      for s in aurora-fido tailscaled avahi-daemon usbmuxd power-profiles-daemon automatic-timezoned; do
         if systemctl list-unit-files "$s.service" 2>/dev/null | grep -q "$s.service"; then
           printf "  sys/%-25s %s\n" "$s" "$(systemctl is-active "$s.service" 2>/dev/null || true)"
         fi
@@ -295,11 +294,35 @@ in
     flake = flakeDir;
   };
 
-  # Crisp system fonts across all desktop environments.
-  fonts.packages = with pkgs; [
-    adwaita-fonts
-    noto-fonts
-    noto-fonts-color-emoji
+  # Crisp system typography across Noctalia, browsers, GTK, and Flutter/Skia apps.
+  fonts = {
+    fontDir.enable = true;
+    packages = with pkgs; [
+      adwaita-fonts
+      noto-fonts
+      noto-fonts-color-emoji
+    ];
+    fontconfig.defaultFonts = {
+      sansSerif = [
+        "Adwaita Sans"
+        "Noto Sans"
+      ];
+      serif = [
+        "Noto Serif"
+        "DejaVu Serif"
+      ];
+      monospace = [
+        "Adwaita Mono"
+        "Noto Sans Mono"
+      ];
+      emoji = [ "Noto Color Emoji" ];
+    };
+  };
+
+  # Expose NixOS system fonts at /usr/share/fonts so native Flutter/Skia apps
+  # (e.g. LocalSend) whose SkFontMgr hardcodes /usr/share/fonts/ render text cleanly.
+  systemd.tmpfiles.rules = [
+    "L+ /usr/share/fonts - - - - /run/current-system/sw/share/X11/fonts"
   ];
 
   # Core CLI tools (zero GTK, zero Qt).

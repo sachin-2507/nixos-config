@@ -11,17 +11,7 @@
 let
   cfg = config.my.browsers.chrome;
 
-  # Evaluate from unoverlaid nixpkgs on Aurora so it fetches cleanly without rebuilding deps.
-  basePkgs =
-    if config.my.isAurora then
-      import pkgs.path {
-        system = pkgs.stdenv.hostPlatform.system;
-        config.allowUnfree = true;
-      }
-    else
-      pkgs;
-
-  chromeBase = basePkgs.google-chrome.override {
+  chromeBase = pkgs.google-chrome.override {
     commandLineArgs = lib.concatStringsSep " " [
       "--ozone-platform-hint=auto"
       "--ozone-platform=wayland"

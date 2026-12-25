@@ -11,13 +11,12 @@ let
   cfg = config.my.continuity;
   inherit (config.my) hostName primaryUser;
 
-  # Evaluate GTK/GL-adjacent desktop packages from unoverlaid nixpkgs on Aurora
-  # so they fetch 100% pre-built from cache.nixos.org without local rebuilds.
+  # Evaluate only the two packages whose derivations diverge under Aurora's overlay
+  # (valent, gvfs) from unoverlaid nixpkgs so everything fetches 100% pre-built.
   basePkgs =
     if config.my.isAurora then
       import pkgs.path {
         system = pkgs.stdenv.hostPlatform.system;
-        config.allowUnfree = true;
       }
     else
       pkgs;
@@ -26,8 +25,8 @@ let
   androidMirrorScript = pkgs.writeShellApplication {
     name = "android-mirror";
     runtimeInputs = [
-      basePkgs.android-tools
-      basePkgs.scrcpy
+      pkgs.android-tools
+      pkgs.scrcpy
       pkgs.gnugrep
       pkgs.libnotify
     ];
@@ -64,12 +63,13 @@ in
     (lib.mkIf cfg.localsend.enable {
       programs.localsend = {
         enable = true;
-        package = basePkgs.localsend;
         openFirewall = true;
       };
     })
 
     # --- 2. Valent (Zero-Qt KDE Connect client for Android & iOS) ---
+    # Valent ships its own upstream XDG autostart + D-Bus activation service, so no
+    # extra systemd user unit is needed (and avoiding a duplicate avoids bus-name races).
     (lib.mkIf cfg.valent.enable {
       environment.systemPackages = [ basePkgs.valent ];
 
@@ -86,19 +86,6 @@ in
             to = 1764;
           }
         ];
-      };
-
-      # Run Valent in background at login for seamless clipboard, notifications & SMS.
-      systemd.user.services.valent = {
-        description = "Valent Phone Sync (KDE Connect protocol)";
-        partOf = [ "graphical-session.target" ];
-        after = [ "graphical-session.target" ];
-        wantedBy = [ "graphical-session.target" ];
-        serviceConfig = {
-          ExecStart = "${basePkgs.valent}/bin/valent --gapplication-service";
-          Restart = "on-failure";
-          RestartSec = 5;
-        };
       };
     })
 
@@ -157,7 +144,7 @@ in
 
     # --- 5. lan-mouse (Universal Control — Pure-Rust Wayland KVM) ---
     (lib.mkIf cfg.lanMouse.enable {
-      environment.systemPackages = [ basePkgs.lan-mouse ];
+      environment.systemPackages = [ pkgs.lan-mouse ];
       networking.firewall.allowedUDPPorts = [ 4242 ];
 
       # On-demand daemon toggled from Noctalia's Connect tab (0% RAM when off).
@@ -166,7 +153,7 @@ in
         partOf = [ "graphical-session.target" ];
         after = [ "graphical-session.target" ];
         serviceConfig = {
-          ExecStart = "${basePkgs.lan-mouse}/bin/lan-mouse --daemon";
+          ExecStart = "${pkgs.lan-mouse}/bin/lan-mouse --daemon";
           Restart = "on-failure";
           RestartSec = 3;
         };
@@ -175,7 +162,7 @@ in
 
     # --- 6. UxPlay (On-Demand AirPlay 2 Receiver for iPhone / iPad / macOS) ---
     (lib.mkIf cfg.airplay.enable {
-      environment.systemPackages = [ basePkgs.uxplay ];
+      environment.systemPackages = [ pkgs.uxplay ];
 
       services.avahi = {
         enable = lib.mkDefault true;
@@ -207,7 +194,7 @@ in
         partOf = [ "graphical-session.target" ];
         after = [ "graphical-session.target" ];
         serviceConfig = {
-          ExecStart = "${basePkgs.uxplay}/bin/uxplay -n ${hostName} -nh -p -vs waylandsink";
+          ExecStart = "${pkgs.uxplay}/bin/uxplay -n ${hostName} -nh -p -vs waylandsink";
           Restart = "on-failure";
           RestartSec = 3;
         };
@@ -217,8 +204,8 @@ in
     # --- 7. Android Screen Mirroring (scrcpy + ADB; USB permissions handled by systemd uaccess) ---
     (lib.mkIf cfg.androidMirror.enable {
       environment.systemPackages = [
-        basePkgs.android-tools
-        basePkgs.scrcpy
+        pkgs.android-tools
+        pkgs.scrcpy
         androidMirrorScript
         androidMirrorDesktop
       ];
@@ -232,8 +219,8 @@ in
         package = basePkgs.gvfs;
       };
       environment.systemPackages = [
-        basePkgs.libimobiledevice
-        basePkgs.ifuse
+        pkgs.libimobiledevice
+        pkgs.ifuse
       ];
     })
 

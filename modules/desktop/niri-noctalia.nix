@@ -57,7 +57,7 @@ let
     + (if isLaptop then 165 else 105)
     + (if hasConnect then 40 else 0);
 
-  panelHeight = if hasConnect then lib.max systemTabHeight 610 else systemTabHeight;
+  panelHeight = if hasConnect then lib.max systemTabHeight 650 else systemTabHeight;
 
   controlsPluginToml = pkgs.writeText "plugin.toml" ''
     id = "aurora/controls"

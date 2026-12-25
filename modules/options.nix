@@ -275,6 +275,6 @@ in
     antigravity.enable = mkEnableOption "Google Antigravity desktop application";
     gaming.enable = mkEnableOption "Steam, GameMode, Gamescope, MangoHud, and GPU/VA-API tools";
     containers.enable = mkEnableOption "Rootless Podman (Docker compat), Distrobox, and podman-tui";
-    ambientDisplay.enable = mkEnableOption "Apple Silicon ALS auto-brightness (adaptive macOS offset) and True Tone";
+    ambientDisplay.enable = mkEnableOption "Apple Silicon True Tone ambient white-point adjustment (works alongside Aurora native auto-brightness)";
   };
 }
