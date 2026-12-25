@@ -348,9 +348,10 @@ in
       (with pkgs; [
         # On-demand XWayland bridge for Niri (needed for Steam & Proton/X11 games)
         xwayland-satellite
-        # Pure native Wayland media viewers (zero GTK, zero Qt)
+        # Pure native Wayland media viewers & PipeWire screen recorder (zero Qt)
         imv
         mpv
+        kooha
         # Fallback SVG icon theme + tiny CSS-only GTK3 theme for Noctalia dynamic GTK3/4 sync
         adwaita-icon-theme
         adw-gtk3
@@ -379,6 +380,8 @@ in
         "L+ %h/.config/noctalia/palettes/Obsidian.json - - - - ${../../dotfiles/noctalia/palettes/Obsidian.json}"
         "d %h/.config/noctalia/wallpapers 0755 - - -"
         "L+ %h/.config/noctalia/wallpapers/${wallpaperName} - - - - ${cfg.wallpaper}"
+        "L+ %h/.config/noctalia/wallpapers/sapphire-silk.jpg - - - - ${../../dotfiles/noctalia/wallpapers/sapphire-silk.jpg}"
+        "L+ %h/.config/noctalia/wallpapers/midnight-titanium.jpg - - - - ${../../dotfiles/noctalia/wallpapers/midnight-titanium.jpg}"
         "d %h/.config/noctalia/plugins/controls 0755 - - -"
         "L+ %h/.config/noctalia/plugins/catalog.toml - - - - ${../../dotfiles/noctalia/plugins/catalog.toml}"
         "L+ %h/.config/noctalia/plugins/controls/plugin.toml - - - - ${controlsPluginToml}"

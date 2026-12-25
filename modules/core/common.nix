@@ -196,6 +196,10 @@ let
       sync-greeter:
           noctalia msg templates-apply
           noctalia msg greeter-sync
+
+      # List connected monitors, modes, scales, and VRR status
+      displays:
+          niri msg outputs
     ''
     + (
       if isAurora then

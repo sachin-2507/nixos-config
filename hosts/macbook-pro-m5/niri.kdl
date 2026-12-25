@@ -1,5 +1,13 @@
 // Per-host Niri configuration for 14-inch MacBook Pro M5 (J704)
 // Included by ~/.config/niri/config.kdl via `include optional=true "host.kdl"`
+//
+// Multi-monitor & Clamshell Mode:
+//   - Built-in notch strut applies strictly to eDP-1; external displays automatically use
+//     100% full height and native resolution/refresh rate.
+//   - Closing the lid while docked blanks eDP-1 natively in Niri and stays awake via
+//     logind (`HandleLidSwitchDocked = "ignore"`).
+//   - Run `ujust displays` to inspect any external monitor's connector name & modes, and
+//     add optional custom positioning/scale in `~/.config/niri/local.kdl` (live-reloaded).
 
 output "eDP-1" {
     mode "3024x1964@120.000"

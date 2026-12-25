@@ -121,7 +121,7 @@ window-rule {
 }
 
 window-rule {
-    match app-id=r#"^(com\.github\.tchx84\.Flatseal|org\.localsend\.localsend_app|localsend_app|ca\.andyholmes\.Valent|scrcpy)$"#
+    match app-id=r#"^(com\.github\.tchx84\.Flatseal|org\.localsend\.localsend_app|localsend_app|ca\.andyholmes\.Valent|scrcpy|io\.github\.seadve\.Kooha)$"#
     open-floating true
 }
 
@@ -165,16 +165,19 @@ binds {
     Mod+Shift+K hotkey-overlay-title="Connect & Sync Panel (Noctalia)" { spawn "noctalia" "msg" "panel-toggle" "aurora/controls:panel" "connect"; }
     Mod+Shift+B hotkey-overlay-title="Toggle Top Bar Visibility" { spawn "noctalia" "msg" "bar-toggle"; }
     Mod+Shift+C hotkey-overlay-title="Color Picker (Noctalia)" { spawn "noctalia" "msg" "color-pick"; }
+    Mod+Shift+A hotkey-overlay-title="Annotate Screen (Noctalia)" { spawn "noctalia" "msg" "annotate"; }
+    Mod+Shift+Period hotkey-overlay-title="Emoji Picker (Noctalia)" { spawn "noctalia" "msg" "panel-toggle" "launcher" "/emo"; }
     Mod+Shift+I hotkey-overlay-title="Toggle Caffeine / Keep Awake" { spawn "noctalia" "msg" "caffeine-toggle"; }
     Mod+Shift+D hotkey-overlay-title="Toggle Do Not Disturb" { spawn "noctalia" "msg" "notification-dnd-toggle"; }
     // Apple F6 (Do Not Disturb) key
     XF86NotificationCenter hotkey-overlay-title="Toggle Do Not Disturb" { spawn "noctalia" "msg" "notification-dnd-toggle"; }
     Mod+Shift+P hotkey-overlay-title="Cycle Power Profile" { spawn "noctalia" "msg" "power-cycle"; }
 
-    // --- Screenshots (macOS + Linux Ergonomics) ---
+    // --- Screenshots & Screen Recording (macOS + Linux Ergonomics) ---
     Mod+Shift+3 hotkey-overlay-title="Screenshot Fullscreen" { spawn "noctalia" "msg" "screenshot-fullscreen"; }
     Mod+Shift+4 hotkey-overlay-title="Screenshot Region" { spawn "noctalia" "msg" "screenshot-region"; }
     Mod+Shift+5 hotkey-overlay-title="Screenshot Annotate" { spawn "noctalia" "msg" "screenshot-annotate"; }
+    Mod+Shift+6 hotkey-overlay-title="Screen Recorder (Kooha)" { spawn "kooha"; }
     Mod+Shift+S hotkey-overlay-title="Screenshot Region" { spawn "noctalia" "msg" "screenshot-region"; }
     Print hotkey-overlay-title="Screenshot Region" { spawn "noctalia" "msg" "screenshot-region"; }
     Ctrl+Print hotkey-overlay-title="Screenshot Fullscreen" { spawn "noctalia" "msg" "screenshot-fullscreen"; }
@@ -218,6 +221,30 @@ binds {
     Mod+End  { focus-column-last; }
     Mod+Ctrl+Home { move-column-to-first; }
     Mod+Ctrl+End  { move-column-to-last; }
+
+    // --- Multi-Monitor Focus & Window / Workspace Movement ---
+    Mod+Alt+Left  { focus-monitor-left; }
+    Mod+Alt+Down  { focus-monitor-down; }
+    Mod+Alt+Up    { focus-monitor-up; }
+    Mod+Alt+Right { focus-monitor-right; }
+    Mod+Alt+H     { focus-monitor-left; }
+    Mod+Alt+J     { focus-monitor-down; }
+    Mod+Alt+K     { focus-monitor-up; }
+    Mod+Alt+L     { focus-monitor-right; }
+
+    Mod+Alt+Ctrl+Left  { move-column-to-monitor-left; }
+    Mod+Alt+Ctrl+Down  { move-column-to-monitor-down; }
+    Mod+Alt+Ctrl+Up    { move-column-to-monitor-up; }
+    Mod+Alt+Ctrl+Right { move-column-to-monitor-right; }
+    Mod+Alt+Ctrl+H     { move-column-to-monitor-left; }
+    Mod+Alt+Ctrl+J     { move-column-to-monitor-down; }
+    Mod+Alt+Ctrl+K     { move-column-to-monitor-up; }
+    Mod+Alt+Ctrl+L     { move-column-to-monitor-right; }
+
+    Mod+Alt+Shift+Left  { move-workspace-to-monitor-left; }
+    Mod+Alt+Shift+Down  { move-workspace-to-monitor-down; }
+    Mod+Alt+Shift+Up    { move-workspace-to-monitor-up; }
+    Mod+Alt+Shift+Right { move-workspace-to-monitor-right; }
 
     // --- Workspaces ---
     Mod+Page_Down      { focus-workspace-down; }

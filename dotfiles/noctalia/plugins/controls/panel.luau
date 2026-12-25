@@ -14,6 +14,7 @@ local blDir = "/sys/class/backlight/apple-panel-bl"
 local hasAls = false
 local hasDisplayLight = false
 local hasTrueTone = false
+local hasPrivacyControl = false
 local hasBattery = false
 local hasAuroraBless = false
 
@@ -38,6 +39,7 @@ local activeTab = "system"
 -- System tab state
 local autoBrightness = true
 local trueTone = true
+local privacyDot = true
 local barModeIndex = 0 -- 0 = Smart Auto-Hide, 1 = Always Visible, 2 = Hidden
 local dockModeIndex = 0 -- 0 = Smart Auto-Hide, 1 = Always Visible, 2 = Hidden
 local lidModeIndex = 0 -- 0 = Caffeine Guard, 1 = Always Suspend, 2 = Stay Awake
@@ -93,6 +95,7 @@ local function detectCapabilities()
   hasAuroraBless = noctalia.commandExists("aurora-bless")
   hasDisplayLight = noctalia.commandExists("aurora-display-light")
   hasTrueTone = noctalia.commandExists("aurora-ambient")
+  hasPrivacyControl = noctalia.commandExists("aurora-control")
 
   -- Detect Apple Silicon ambient light + color temperature sensor & backlight
   local iioEntries = noctalia.listDir("/sys/bus/iio/devices")
@@ -193,13 +196,33 @@ end
 local render: () -> ()
 
 local function pollSystemServices()
-  if not hasDisplayLight or systemServicePolling then
+  if (not hasDisplayLight and not hasPrivacyControl) or systemServicePolling then
     return
   end
   systemServicePolling = true
-  noctalia.runAsync({ "systemctl", "--user", "is-active", "aurora-display-light.service" }, function(res)
+  local cmd = {
+    "sh",
+    "-c",
+    table.concat({
+      if hasDisplayLight then 'ab=$(systemctl --user is-active aurora-display-light.service 2>/dev/null || true)' else 'ab=""',
+      if hasPrivacyControl then 'pv=$(aurora-control privacy status 2>/dev/null | head -n1 || true)' else 'pv=""',
+      'printf "%s\\n%s\\n" "$ab" "$pv"',
+    }, "; "),
+  }
+  noctalia.runAsync(cmd, function(res)
     systemServicePolling = false
-    autoBrightness = (res.exitCode == 0 and noctalia.string.trim(res.stdout or "") == "active")
+    if res.exitCode == 0 and res.stdout ~= nil then
+      local lines = {}
+      for line in string.gmatch(res.stdout .. "\n", "([^\n]*)\n") do
+        table.insert(lines, noctalia.string.trim(line))
+      end
+      if hasDisplayLight then
+        autoBrightness = (lines[1] == "active")
+      end
+      if hasPrivacyControl then
+        privacyDot = (string.find(lines[2] or "", ": on", 1, true) ~= nil)
+      end
+    end
     render()
   end)
 end
@@ -430,41 +453,54 @@ local function buildSystemSections(): { UiNode }
       statChip("Room Light", ctText, "sun"),
       statChip("Display", blText, "device-laptop"),
     }))
+  end
 
-    local displayRows: { UiNode } = {}
-    if hasDisplayLight then
-      local resetBtn = ui.button({
-        text = "Reset",
-        variant = "ghost",
-        controlSize = "sm",
-        tooltip = "Clear Aurora learned brightness curve and reset to default",
-        onClick = "onResetBrightness",
-      })
-      table.insert(displayRows, toggleRow(
-        "brightness-auto",
-        "Auto-Brightness",
-        "Aurora native sensor curve with learning",
-        autoBrightness,
-        "onToggleAutoBrightness",
-        resetBtn
-      ))
-    end
-    if hasTrueTone then
-      if #displayRows > 0 then
-        table.insert(displayRows, ui.separator({ thickness = 1, color = "outline_variant" }))
-      end
-      table.insert(displayRows, toggleRow(
-        if trueTone then "sun" else "sun-off",
-        "True Tone",
-        "Subtle ambient white point (yields to Night Light)",
-        trueTone,
-        "onToggleTrueTone",
-        nil
-      ))
-    end
+  local displayRows: { UiNode } = {}
+  if hasAls and hasDisplayLight then
+    local resetBtn = ui.button({
+      text = "Reset",
+      variant = "ghost",
+      controlSize = "sm",
+      tooltip = "Clear Aurora learned brightness curve and reset to default",
+      onClick = "onResetBrightness",
+    })
+    table.insert(displayRows, toggleRow(
+      "brightness-auto",
+      "Auto-Brightness",
+      "Aurora native sensor curve with learning",
+      autoBrightness,
+      "onToggleAutoBrightness",
+      resetBtn
+    ))
+  end
+  if hasAls and hasTrueTone then
     if #displayRows > 0 then
-      table.insert(sections, card("Display & Ambient", displayRows))
+      table.insert(displayRows, ui.separator({ thickness = 1, color = "outline_variant" }))
     end
+    table.insert(displayRows, toggleRow(
+      if trueTone then "sun" else "sun-off",
+      "True Tone",
+      "Subtle ambient white point (yields to Night Light)",
+      trueTone,
+      "onToggleTrueTone",
+      nil
+    ))
+  end
+  if hasPrivacyControl then
+    if #displayRows > 0 then
+      table.insert(displayRows, ui.separator({ thickness = 1, color = "outline_variant" }))
+    end
+    table.insert(displayRows, toggleRow(
+      "eye",
+      "Privacy Indicator",
+      "Hardware camera & mic dot beside notch",
+      privacyDot,
+      "onTogglePrivacyDot",
+      nil
+    ))
+  end
+  if #displayRows > 0 then
+    table.insert(sections, card("Display & Ambient", displayRows))
   end
 
   table.insert(sections, card("Shell & Layout", {
@@ -897,6 +933,23 @@ function onToggleTrueTone(value)
     inactive = not trueTone,
   })
   render()
+end
+
+function onTogglePrivacyDot(value)
+  local wantOn = (value == "true")
+  privacyDot = wantOn
+  render()
+  local arg = if wantOn then "on" else "off"
+  noctalia.runAsync({ "aurora-control", "privacy", arg }, function(res)
+    if res.exitCode == 0 then
+      if wantOn then
+        noctalia.osd.show("eye", "Privacy Indicator On")
+      else
+        noctalia.notify("Privacy Indicator", "Disabled — takes effect after next restart.")
+      end
+    end
+    pollSystemServices()
+  end)
 end
 
 function onBarModeChange(indexStr, _text)

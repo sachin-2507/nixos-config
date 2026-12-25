@@ -1,11 +1,12 @@
 [Default Applications]
-# Web & HTML
+# Web, HTML & PDF
 x-scheme-handler/http=firefox.desktop
 x-scheme-handler/https=firefox.desktop
 x-scheme-handler/about=firefox.desktop
 x-scheme-handler/unknown=firefox.desktop
 text/html=firefox.desktop
 application/xhtml+xml=firefox.desktop
+application/pdf=firefox.desktop
 
 # Folders
 inode/directory=com.system76.CosmicFiles.desktop

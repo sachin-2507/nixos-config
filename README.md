@@ -172,6 +172,7 @@ Bazzite-style **`ujust`** runs from **any directory** (backed cleanly by `~/.con
 | `ujust onboard` | Interactive first-time machine setup (Touch ID, Tailscale, `gh`, `atuin`, GUI reminders) |
 | `ujust status` | One-screen health check (generation, services, Tailscale IP, power, lid mode, SSH agent) |
 | `ujust sync-greeter` | Force-sync current Noctalia theme and wallpaper to the login greeter |
+| `ujust displays` | List connected monitors, resolutions, refresh rates, scales, and VRR status |
 | `ujust clean` | Prune old Nix generations (keeps last 5 / 7 days) + unused Flatpaks if enabled |
 | `ujust diff` | Show `git status` and `git diff` in `~/nixos-config` |
 | `ujust boot-macos` | *(Aurora Macs only)* One-time boot into macOS on next restart |
@@ -194,12 +195,13 @@ Bazzite-style **`ujust`** runs from **any directory** (backed cleanly by `~/.con
 | `Mod+Shift+M` *(or right-click top bar / notch)* | Native **System Controls** Tab (Ambient, Top Bar, Bottom Dock, Lid Close, Idle Sleep) |
 | `Mod+Shift+K` *(or top-bar Connect icon)* | Native **Connect & Sync** Tab (Tailscale, AirPlay, Syncthing, Universal Control, LocalSend, Valent, Android Mirror, Bitwarden) |
 | `Mod+V` / `Mod+N` / `Mod+Shift+,` | Clipboard History / Notifications / Noctalia Settings |
-| `Mod+Shift+3` / `4` / `5` | Fullscreen / Region (`Mod+Shift+S`, `Print`) / Annotate Screenshot |
-| `Mod+Shift+C` / `I` / `D` (`F6`) / `P` | Color Picker / Caffeine / Do Not Disturb / Cycle Power Profile |
+| `Mod+Shift+3` / `4` / `5` / `6` | Fullscreen / Region (`Mod+Shift+S`, `Print`) / Annotate / **Screen Recorder (Kooha)** |
+| `Mod+Shift+C` / `A` / `.` / `I` / `D` (`F6`) / `P` | Color Picker / Live Annotate / Emoji Picker / Caffeine / Do Not Disturb / Cycle Power Profile |
 | `Mod+Shift+B` | Toggle Top Bar Visibility |
-| `Mod+Shift+T` | *(When `ambientDisplay.enable = true`)* Toggle Auto-Brightness & True Tone |
+| `Mod+Shift+T` | *(When `ambientDisplay.enable = true`)* Toggle True Tone |
 | `Mod+Q` | Close Window |
 | `Mod+H/J/K/L` or Arrows | Focus Column / Window (`Mod+Ctrl+...` to move) |
+| `Mod+Alt+H/J/K/L` or Arrows | Focus Monitor (`Mod+Alt+Ctrl+...` move column, `Mod+Alt+Shift+Arrows` move workspace) |
 | `Mod+R` / `Mod+F` / `Mod+Shift+F` | Cycle Column Width / Maximize Column / Fullscreen |
 | `Mod+C` / `Mod+W` | Center Column / Toggle Tabbed Column |
 | `Mod+Shift+Space` / `Mod+Ctrl+Space` | Toggle Floating / Switch Focus Floating ↔ Tiling |
