@@ -115,8 +115,7 @@ tomlFormat.generate "noctalia-config.toml" {
     taskbar = {
       type = "taskbar";
       only_active_workspace = true;
-      show_window_title = true;
-      window_title_max_width = if cfg.notchBar then 110.0 else 140.0;
+      show_window_title = false;
       taskbar_max_width = if cfg.notchBar then 320.0 else 460.0;
     };
     cpu = {
@@ -131,6 +130,7 @@ tomlFormat.generate "noctalia-config.toml" {
     };
     privacy = {
       type = "privacy";
+      hide_inactive = true;
     };
     media = {
       type = "media";
