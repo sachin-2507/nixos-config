@@ -313,13 +313,19 @@ in
     helix
   ];
 
-  # Deploy generated justfile cleanly inside ~/.config/just/justfile (native `just -g` path)
-  # and remove any legacy ~/justfile symlink so the home directory stays spotless.
+  programs.bash.interactiveShellInit = ''
+    alias neofetch='fastfetch'
+  '';
+
+  # Deploy generated justfile cleanly inside ~/.config/just/justfile (native `just -g` path),
+  # remove any legacy ~/justfile symlink, and deploy the Obsidian/Sapphire fastfetch config.
   systemd.user.tmpfiles.users = lib.genAttrs config.my.users (_: {
     rules = [
       "r %h/justfile - - - -"
       "d %h/.config/just 0755 - - -"
       "L+ %h/.config/just/justfile - - - - ${justfile}"
+      "d %h/.config/fastfetch 0755 - - -"
+      "L+ %h/.config/fastfetch/config.jsonc - - - - ${../../dotfiles/fastfetch/config.jsonc}"
     ];
   });
 }

@@ -98,7 +98,7 @@ Every host declares only the features it wants inside `hosts/<name>/default.nix`
 | `my.browsers.chrome.enable` | `bool` (`false`) | Official Google Chrome (native Wayland HiDPI, VA-API, 2-finger swipe, caBLE passkeys) |
 | `my.passkeys.enable` / `.bitwarden.*` | `bool` (`false`) | FIDO2/YubiKey udev + Bitwarden Desktop (autostart, dark/SSH-agent defaults, `SSH_AUTH_SOCK`), `rbw`, auto browser extensions |
 | `my.continuity.enable` *(+ 9 sub-toggles)* | `bool` (`false`) | LocalSend, Valent, Tailscale, Syncthing, `lan-mouse`, UxPlay AirPlay, `scrcpy`, iPhone USB-C, `rclone` |
-| `my.shell.modern.enable` | `bool` (`false`) | `starship`, `atuin` synced history, `zoxide`, `fzf`, `ripgrep`, `fd`, `eza`, `bat`, `mosh` |
+| `my.shell.modern.enable` | `bool` (`false`) | `starship`, `atuin` synced history, `zoxide`, `fzf`, `ripgrep`, `fd`, `eza`, `bat`, `mosh`, `onefetch`, `dysk`, `dust` |
 | `my.dev.enable` *(+ `.zed`, `.mise`, `.tools`)* | `bool` (`false`) | **Zed** (live Noctalia theme), **`mise`** + `nix-ld` + `nix-direnv`, `gh`, `lazygit`, `delta`, `nixd`, `nixfmt` |
 | `my.flatpak.enable` / `.apps` | `bool` / `[str]` | Flathub remote + automatic system Flatpak app installation |
 | `my.antigravity.enable` | `bool` (`false`) | Google Antigravity desktop app + native Wayland HiDPI |

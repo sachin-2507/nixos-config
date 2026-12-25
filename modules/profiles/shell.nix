@@ -67,6 +67,9 @@ in
       eza
       bat
       mosh
+      onefetch
+      dysk
+      dust
     ];
 
     programs.bash.interactiveShellInit = ''
