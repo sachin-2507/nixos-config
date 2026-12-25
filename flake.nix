@@ -94,6 +94,12 @@
         hostName = "macbook-pro-m5";
         users = [ "iitzrohan" ];
       };
+
+      tuf-a15 = mkLinuxHost {
+        hostName = "tuf-a15";
+        system = "x86_64-linux";
+        users = [ "sachin" ];
+      };
     in
     {
       nixosConfigurations = {
@@ -103,12 +109,8 @@
         # Compatibility alias so `sudo aurora-update` / `#aurora` always resolves cleanly
         aurora = macbook-pro-m5;
 
-        # Example future x86_64 Linux PC (uncomment after adding hosts/desktop/):
-        # desktop = mkLinuxHost {
-        #   hostName = "desktop";
-        #   system = "x86_64-linux";
-        #   users = [ "iitzrohan" ];
-        # };
+        # Sachin's ASUS TUF Gaming A15 (FA506QM, x86_64-linux, NVIDIA RTX 3060 PRIME)
+        inherit tuf-a15;
       };
     };
 }

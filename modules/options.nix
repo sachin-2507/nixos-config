@@ -144,6 +144,12 @@ in
         default = null;
         description = "Optional per-host Niri KDL snippet symlinked to ~/.config/niri/host.kdl.";
       };
+
+      idleSleep = mkOption {
+        type = types.bool;
+        default = true;
+        description = "Enable automatic idle lock, screen-off, and suspend timers in Noctalia.";
+      };
     };
 
     browsers.chrome.enable = mkEnableOption "Official Google Chrome (native Wayland HiDPI, VA-API, 2-finger macOS swipe, Bluetooth caBLE passkeys)";

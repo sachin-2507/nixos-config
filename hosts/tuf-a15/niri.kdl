@@ -1,0 +1,20 @@
+// Per-host Niri configuration for ASUS TUF Gaming A15 (FA506QM).
+// Included automatically via ~/.config/niri/host.kdl.
+
+output "eDP-1" {
+    scale 1
+}
+
+input {
+    mouse {
+        // Flat mouse acceleration (carried over from Bazzite)
+        accel-profile "flat"
+    }
+}
+
+binds {
+    // Familiar shortcuts carried over from Bazzite (alongside Noctalia defaults)
+    Ctrl+Alt+T hotkey-overlay-title="Open Terminal (COSMIC Term)" { spawn "cosmic-term"; }
+    Ctrl+Shift+Escape hotkey-overlay-title="System Monitor (Mission Center)" { spawn "missioncenter"; }
+    Ctrl+Alt+KP_Delete hotkey-overlay-title="System Monitor (Mission Center)" { spawn "missioncenter"; }
+}

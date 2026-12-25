@@ -243,17 +243,17 @@ tomlFormat.generate "noctalia-config.toml" ({
     behavior = {
       lock = {
         action = "lock";
-        enabled = true;
+        enabled = cfg.idleSleep;
         timeout = 300.0;
       };
       screen-off = {
         action = "screen_off";
-        enabled = true;
+        enabled = cfg.idleSleep;
         timeout = 360.0;
       };
       lock-and-suspend = {
         action = "lock_and_suspend";
-        enabled = true;
+        enabled = cfg.idleSleep;
         timeout = 900.0;
       };
     };
