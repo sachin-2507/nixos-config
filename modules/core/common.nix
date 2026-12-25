@@ -279,6 +279,13 @@ in
   documentation.nixos.enable = lib.mkDefault false;
   programs.nano.enable = lib.mkDefault false;
 
+  # Cap persistent journal disk usage and reduce NVMe flush frequency (especially on Btrfs).
+  services.journald.settings.Journal = {
+    SystemMaxUse = lib.mkDefault "200M";
+    MaxRetentionSec = lib.mkDefault "2week";
+    SyncIntervalSec = lib.mkDefault "15m";
+  };
+
   # Ensure nix flakes & commands are enabled on non-Aurora hosts too.
   nix.settings.experimental-features = lib.mkDefault [
     "nix-command"

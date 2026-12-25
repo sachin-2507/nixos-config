@@ -1,8 +1,8 @@
 # Apple Silicon True Tone Service (Ambient White Point).
-# Reads `aop-sensors-als` color temperature directly from sysfs using a lightweight
-# zero-dependency gawk daemon and drives subtle macOS-style True Tone white point
-# via Noctalia's wlr-gamma-control-v1 -> Niri DRM CTM pipeline (yielding automatically
-# whenever Noctalia Night Light is active).
+# Reads `aop-sensors-als` color temperature directly from sysfs in a zero-fork pure-Bash
+# daemon (no periodic `sleep`/`gawk`/`noctalia msg` subprocess churn) and drives subtle
+# macOS-style True Tone white point via Noctalia's wlr-gamma-control-v1 -> Niri DRM CTM
+# pipeline (yielding automatically whenever Noctalia Night Light is active).
 #
 # Display auto-brightness is intentionally left 100% to Aurora Silicon's native
 # `aurora-display-light.service` so the two services never compete over `apple-panel-bl`.
@@ -22,16 +22,18 @@ let
     name = "aurora-ambient";
     runtimeInputs = [
       pkgs.coreutils
-      pkgs.gawk
       pkgs.noctalia
     ];
     text = ''
       # Locate Apple Silicon ambient color-temperature IIO sensor dynamically.
       als_dir=""
       for d in /sys/bus/iio/devices/iio:device*; do
-        if [ -r "$d/name" ] && [ "$(cat "$d/name")" = "aop-sensors-als" ]; then
-          als_dir="$d"
-          break
+        if [ -r "$d/name" ]; then
+          IFS= read -r dev_name < "$d/name" || dev_name=""
+          if [ "$dev_name" = "aop-sensors-als" ]; then
+            als_dir="$d"
+            break
+          fi
         fi
       done
 
@@ -43,105 +45,132 @@ let
       state_dir="''${XDG_STATE_HOME:-$HOME/.local/state}/aurora-controls"
       mkdir -p "$state_dir"
 
-      exec gawk -v als_dir="$als_dir" -v state_dir="$state_dir" '
-      function read_num(path,    v, ok) {
-        ok = (getline v < path)
-        close(path)
-        if (ok <= 0) return -1
-        return v + 0
+      # Zero-fork sleep channel: `read -t 4 -u 3` sleeps inside Bash without spawning
+      # `sleep`, and `aurora-ambient-toggle` can write a byte to wake the loop immediately.
+      wake_fifo="''${XDG_RUNTIME_DIR:-/tmp}/aurora-ambient.wake"
+      rm -f "$wake_fifo"
+      mkfifo -m 600 "$wake_fifo"
+      exec 3<>"$wake_fifo"
+      trap 'exec 3>&-; rm -f "$wake_fifo"' EXIT
+
+      lux_path="$als_dir/in_illuminance_input"
+      ct_path="$als_dir/in_colortemp_input"
+      tt_flag="$state_dir/true_tone"
+      noctalia_state="''${XDG_STATE_HOME:-$HOME/.local/state}/noctalia/settings.toml"
+      noctalia_cfg="''${XDG_CONFIG_HOME:-$HOME/.config}/noctalia/config.toml"
+
+      read_int() {
+        local path="$1" fallback="$2" raw="" int_part=""
+        if [ -r "$path" ]; then
+          IFS= read -r raw < "$path" || true
+          raw="''${raw//[[:space:]]/}"
+          int_part="''${raw%%.*}"
+          if [[ "$int_part" =~ ^-?[0-9]+$ ]]; then
+            REPLY="$int_part"
+            return 0
+          fi
+        fi
+        REPLY="$fallback"
       }
 
-      function read_flag(path, default_val,    v, ok) {
-        ok = (getline v < path)
-        close(path)
-        if (ok <= 0) return default_val
-        gsub(/[[:space:]]/, "", v)
-        if (v == "0" || v == "false") return 0
-        if (v == "1" || v == "true") return 1
-        return default_val
+      read_flag() {
+        local path="$1" fallback="$2" raw=""
+        if [ -r "$path" ]; then
+          IFS= read -r raw < "$path" || true
+          raw="''${raw//[[:space:]]/}"
+          case "$raw" in
+            0|false) REPLY=0; return 0 ;;
+            1|true)  REPLY=1; return 0 ;;
+          esac
+        fi
+        REPLY="$fallback"
       }
 
-      function clamp(x, lo, hi) {
-        if (x < lo) return lo
-        if (x > hi) return hi
-        return x
+      # Pure-Bash check of Noctalia's [nightlight] section without spawning `noctalia msg`.
+      check_nightlight_file() {
+        local file="$1" in_sec=0 line=""
+        [ -r "$file" ] || return 1
+        while IFS= read -r line || [ -n "$line" ]; do
+          line="''${line%%#*}"
+          line="''${line#"''${line%%[![:space:]]*}"}"
+          line="''${line%"''${line##*[![:space:]]}"}"
+          case "$line" in
+            "[nightlight]") in_sec=1 ;;
+            "["*"]")        in_sec=0 ;;
+            *)
+              if (( in_sec )); then
+                case "$line" in
+                  "force = true"|"force=true"|"enabled = true"|"enabled=true")
+                    return 0
+                    ;;
+                esac
+              fi
+              ;;
+          esac
+        done < "$file"
+        return 1
       }
 
-      function check_nightlight_active(    cmd, f, e) {
-        cmd = "noctalia msg config-get nightlight.force 2>/dev/null"
-        cmd | getline f
-        close(cmd)
-        gsub(/[[:space:]]/, "", f)
-        if (f == "true") return 1
-
-        cmd = "noctalia msg config-get nightlight.enabled 2>/dev/null"
-        cmd | getline e
-        close(cmd)
-        gsub(/[[:space:]]/, "", e)
-        if (e == "true") return 1
-        return 0
+      nightlight_active() {
+        check_nightlight_file "$noctalia_state" || check_nightlight_file "$noctalia_cfg"
       }
 
-      BEGIN {
-        lux_path = als_dir "/in_illuminance_input"
-        ct_path  = als_dir "/in_colortemp_input"
-        tt_flag  = state_dir "/true_tone"
+      read_int "$ct_path" 5000
+      ct_ema="$REPLY"
+      if (( ct_ema < 2000 || ct_ema > 10000 )); then
+        ct_ema=5000
+      fi
 
-        ct_ema = read_num(ct_path)
-        if (ct_ema < 2000 || ct_ema > 10000) ct_ema = 5000.0
+      last_k=-1
+      tt_cleared=0
+      printf -v prev_time '%(%s)T' -1
 
-        last_k = -1
-        tt_cleared = 0
-        nl_tick = 0
-        prev_time = systime()
+      while true; do
+        printf -v now '%(%s)T' -1
+        dt=$(( now - prev_time ))
+        prev_time="$now"
 
-        while (1) {
-          now = systime()
-          dt = now - prev_time
-          prev_time = now
+        read_int "$lux_path" -1
+        lux="$REPLY"
+        read_int "$ct_path" -1
+        ct="$REPLY"
+        read_flag "$tt_flag" 1
+        tt_enabled="$REPLY"
 
-          lux = read_num(lux_path)
-          ct  = read_num(ct_path)
-          tt_enabled = read_flag(tt_flag, 1)
+        if (( ct >= 2000 && ct <= 10000 )); then
+          # Re-anchor immediately after suspend/resume; otherwise smooth gently.
+          if (( dt > 15 )); then
+            ct_ema="$ct"
+          elif (( lux < 0 || lux >= 2 )); then
+            ct_ema=$(( (12 * ct + 88 * ct_ema + 50) / 100 ))
+          fi
+        fi
 
-          if (ct >= 2000 && ct <= 10000) {
-            # Re-anchor immediately after suspend/resume; otherwise smooth gently.
-            if (dt > 15) {
-              ct_ema = ct
-            } else if (lux < 0 || lux >= 2.0) {
-              ct_ema = 0.12 * ct + 0.88 * ct_ema
-            }
-          }
+        if (( ! tt_enabled )) || nightlight_active; then
+          if (( ! tt_cleared )); then
+            noctalia msg nightlight-temperature-clear >/dev/null 2>&1 || true
+            tt_cleared=1
+            last_k=-1
+          fi
+        else
+          tt_cleared=0
+          # Subtle macOS True Tone white point: 5400K (warm indoor) -> 6500K (daylight).
+          clamped="$ct_ema"
+          if (( clamped < 2500 )); then clamped=2500; fi
+          if (( clamped > 6500 )); then clamped=6500; fi
+          raw_k=$(( 5400 + ((clamped - 2500) * 1100) / 4000 ))
+          tt_k=$(( ((raw_k + 25) / 50) * 50 ))
+          diff=$(( tt_k - last_k ))
+          if (( diff < 0 )); then diff=$(( -diff )); fi
+          if (( last_k < 0 || diff >= 100 )); then
+            noctalia msg nightlight-temperature-set "$tt_k" >/dev/null 2>&1 || true
+            last_k="$tt_k"
+          fi
+        fi
 
-          # Check Noctalia Night Light state every 5 ticks (~10s).
-          if (nl_tick <= 0) {
-            nl_active = check_nightlight_active()
-            nl_tick = 5
-          } else {
-            nl_tick--
-          }
-
-          if (!tt_enabled || nl_active) {
-            if (!tt_cleared) {
-              system("noctalia msg nightlight-temperature-clear >/dev/null 2>&1")
-              tt_cleared = 1
-              last_k = -1
-            }
-          } else {
-            tt_cleared = 0
-            # Subtle macOS True Tone white point: 5400K (warm indoor) -> 6500K (daylight).
-            frac = clamp((ct_ema - 2500.0) / 4000.0, 0.0, 1.0)
-            tt_k = int((5400.0 + frac * 1100.0) / 50.0 + 0.5) * 50
-            if (last_k < 0 || (tt_k - last_k) >= 100 || (last_k - tt_k) >= 100) {
-              system("noctalia msg nightlight-temperature-set " tt_k " >/dev/null 2>&1")
-              last_k = tt_k
-            }
-          }
-
-          system("sleep 2")
-        }
-      }
-      '
+        # Zero-fork 4-second wait (wakes immediately if signaled via wake_fifo).
+        IFS= read -r -t 4 -u 3 || true
+      done
     '';
   };
 
@@ -153,6 +182,7 @@ let
     ];
     text = ''
       state_dir="''${XDG_STATE_HOME:-$HOME/.local/state}/aurora-controls"
+      wake_fifo="''${XDG_RUNTIME_DIR:-/tmp}/aurora-ambient.wake"
       mkdir -p "$state_dir"
       cur="1"
       if [ -r "$state_dir/true_tone" ] && [ "$(tr -d '[:space:]' < "$state_dir/true_tone")" = "0" ]; then
@@ -165,6 +195,10 @@ let
       else
         printf '1\n' > "$state_dir/true_tone"
         noctalia msg osd-show sun "True Tone On" >/dev/null 2>&1 || true
+      fi
+      # Wake the daemon immediately if running (bounded so it can never hang).
+      if [ -p "$wake_fifo" ]; then
+        timeout 0.2 tee "$wake_fifo" <<< "" >/dev/null 2>&1 || true
       fi
     '';
   };
