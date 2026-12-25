@@ -42,6 +42,7 @@ let
 
   barEnd =
     [
+      "privacy"
       "tray"
       "notifications"
     ]
@@ -85,7 +86,10 @@ tomlFormat.generate "noctalia-config.toml" {
       hover_highlight = true;
       start = [
         "workspaces"
+        "taskbar"
         "media"
+        "cpu"
+        "ram"
       ];
       center = lib.optional (!cfg.notchBar) "clock";
       end = barEnd;
@@ -105,15 +109,35 @@ tomlFormat.generate "noctalia-config.toml" {
   widget = {
     workspaces = {
       type = "workspaces";
-      style = "focus_hint";
+      style = "minimal";
       hide_when_empty = true;
+    };
+    taskbar = {
+      type = "taskbar";
+      only_active_workspace = true;
+      show_window_title = true;
+      window_title_max_width = if cfg.notchBar then 110.0 else 140.0;
+      taskbar_max_width = if cfg.notchBar then 320.0 else 460.0;
+    };
+    cpu = {
+      type = "sysmon";
+      stat = "cpu_usage";
+      show_glyph = true;
+    };
+    ram = {
+      type = "sysmon";
+      stat = "ram_used";
+      show_glyph = true;
+    };
+    privacy = {
+      type = "privacy";
     };
     media = {
       type = "media";
       hide_when_idle = true;
       hide_when_no_media = true;
       show_progress = true;
-      max_length = if cfg.notchBar then 170.0 else 200.0;
+      max_length = if cfg.notchBar then 140.0 else 200.0;
       min_length = 0.0;
     };
     notifications = {
