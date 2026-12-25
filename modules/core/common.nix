@@ -37,6 +37,13 @@ let
 
       step_done() { printf "  [OK]   %s\n" "$1"; }
       step_todo() { printf "  [TODO] %s\n" "$1"; }
+      # Drain any buffered keypresses left in TTY stdin by prior interactive tools
+      # (e.g. pressing Enter during `gh auth login`) so the next prompt never auto-skips.
+      drain_stdin() {
+        while read -r -t 0; do
+          read -r -n 10000 -t 0.01 _ || break
+        done
+      }
 
       # 1. Touch ID / Fingerprint enrollment (when fprintd hardware is present)
       if command -v fprintd-list >/dev/null 2>&1 && fprintd-list "$USER" >/dev/null 2>&1; then
@@ -44,9 +51,11 @@ let
           step_done "Touch ID / Fingerprint already enrolled"
         else
           step_todo "Touch ID / Fingerprint not enrolled yet"
+          drain_stdin
           read -r -p "    Enroll your finger now? [Y/n] " ans
           if [ "''${ans:-Y}" != "n" ] && [ "''${ans:-Y}" != "N" ]; then
             fprintd-enroll || true
+            echo ""
           fi
         fi
       fi
@@ -58,9 +67,11 @@ let
           step_done "Tailscale connected ($ts_ip)"
         else
           step_todo "Tailscale not signed in"
+          drain_stdin
           read -r -p "    Sign in to Tailscale now? [Y/n] " ans
           if [ "''${ans:-Y}" != "n" ] && [ "''${ans:-Y}" != "N" ]; then
             tailscale up || true
+            echo ""
           fi
         fi
       fi
@@ -71,9 +82,11 @@ let
           step_done "GitHub CLI (gh) authenticated"
         else
           step_todo "GitHub CLI (gh) not signed in"
+          drain_stdin
           read -r -p "    Run 'gh auth login' now? [Y/n] " ans
           if [ "''${ans:-Y}" != "n" ] && [ "''${ans:-Y}" != "N" ]; then
             gh auth login || true
+            echo ""
           fi
         fi
       fi
@@ -84,10 +97,11 @@ let
           step_done "Atuin shell history sync connected"
         else
           step_todo "Atuin cross-device shell history not signed in"
+          drain_stdin
           read -r -p "    Log in to existing Atuin account (l), register new (r), or skip (s)? [l/r/S] " ans
           case "''${ans:-s}" in
-            l|L) atuin login || true ;;
-            r|R) atuin register || true ;;
+            l|L) atuin login || true; echo "" ;;
+            r|R) atuin register || true; echo "" ;;
           esac
         fi
       fi
@@ -151,6 +165,7 @@ let
       # Bazzite-style ujust recipes for ${hostName} (${flakeDir})
       # Run from ANY directory with `ujust <recipe>` (or `just -g <recipe>`).
 
+      [private]
       default:
           @just --justfile {{justfile()}} --list
 
