@@ -20,7 +20,7 @@
 
   my.userGit.sachin = {
     userName = "Sachin";
-    userEmail = "160025773+sachin-2507@users.noreply.github.com";
+    userEmail = "t.sachin2507@gmail.com";
     signCommits = false;
   };
 }
