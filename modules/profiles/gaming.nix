@@ -23,14 +23,23 @@ in
   config = lib.mkIf config.my.gaming.enable {
     # On Aurora ARM64: native ARM64 Steam + aurora-play + Aurora-Proton11-9 + steam-hardware.
     # On x86_64 Linux: standard Steam + 32-bit Vulkan + steam-hardware.
-    programs.steam.enable = true;
+    programs.steam = {
+      enable = true;
+      localNetworkGameTransfers.openFirewall = lib.mkDefault true;
+      remotePlay.openFirewall = lib.mkDefault true;
+    };
 
     # On Aurora: inherits Apple Silicon P-core pinning & schedutil defaults automatically.
+    # Add all declared users to `gamemode` so gamemoded can apply thread priority/renice limits.
     programs.gamemode.enable = true;
+    users.users = lib.genAttrs config.my.users (_: {
+      extraGroups = [ "gamemode" ];
+    });
 
-    # Gamescope micro-compositor (enableWsi uses pkgsi686Linux, so x86_64 only).
+    # Gamescope micro-compositor (CAP_SYS_NICE for stutter-free frame pacing; WSI is x86_64 only).
     programs.gamescope = {
       enable = true;
+      capSysNice = true;
       enableWsi = !isArm;
     };
 

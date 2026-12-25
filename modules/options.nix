@@ -268,45 +268,53 @@ in
       };
     };
 
-    git = {
-      userName = mkOption {
-        type = types.nullOr types.str;
-        default = null;
-        description = "Primary user's Git author name (set in users/<name>.nix, never hardcoded in modules).";
-      };
+    userGit = mkOption {
+      type = types.attrsOf (
+        types.submodule {
+          options = {
+            userName = mkOption {
+              type = types.nullOr types.str;
+              default = null;
+              description = "User's Git author name (set inside users/<name>.nix).";
+            };
 
-      userEmail = mkOption {
-        type = types.nullOr types.str;
-        default = null;
-        description = "Primary user's Git author email (set in users/<name>.nix).";
-      };
+            userEmail = mkOption {
+              type = types.nullOr types.str;
+              default = null;
+              description = "User's Git author email (set inside users/<name>.nix).";
+            };
 
-      sshPublicKey = mkOption {
-        type = types.nullOr types.str;
-        default = null;
-        description = "Primary user's public SSH key deployed to ~/.ssh/id_ed25519.pub (0644) and ~/.ssh/allowed_signers.";
-      };
+            sshPublicKey = mkOption {
+              type = types.nullOr types.str;
+              default = null;
+              description = "User's public SSH key deployed to ~/.ssh/id_ed25519.pub and ~/.ssh/allowed_signers.";
+            };
 
-      signingFormat = mkOption {
-        type = types.enum [
-          "ssh"
-          "openpgp"
-        ];
-        default = "ssh";
-        description = "Git commit/tag signing format ('ssh' works seamlessly with Bitwarden Touch ID SSH agent).";
-      };
+            signingFormat = mkOption {
+              type = types.enum [
+                "ssh"
+                "openpgp"
+              ];
+              default = "ssh";
+              description = "Git commit/tag signing format ('ssh' integrates seamlessly with Bitwarden SSH agent).";
+            };
 
-      signingKey = mkOption {
-        type = types.nullOr types.str;
-        default = null;
-        description = "Optional explicit Git signing key (defaults to ~/.ssh/id_ed25519.pub when sshPublicKey is set).";
-      };
+            signingKey = mkOption {
+              type = types.nullOr types.str;
+              default = null;
+              description = "Optional explicit Git signing key (defaults to ~/.ssh/id_ed25519.pub when sshPublicKey is set).";
+            };
 
-      signCommits = mkOption {
-        type = types.bool;
-        default = true;
-        description = "Automatically sign Git commits and tags when a signing key is configured.";
-      };
+            signCommits = mkOption {
+              type = types.bool;
+              default = true;
+              description = "Automatically sign Git commits and tags when a signing key is configured.";
+            };
+          };
+        }
+      );
+      default = { };
+      description = "Per-user declarative Git identity, SSH commit signing, and public key config keyed by username.";
     };
 
     flatpak = {

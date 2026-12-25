@@ -14,7 +14,7 @@
 
   # Declarative Git identity & SSH commit signing via Bitwarden Touch ID SSH Agent.
   # Private key lives encrypted inside Bitwarden; only the public key is stored here.
-  my.git = {
+  my.userGit.iitzrohan = {
     userName = "Rohan Thakur";
     userEmail = "t.rohan1903@gmail.com";
     signingFormat = "ssh";

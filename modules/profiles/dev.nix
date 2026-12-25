@@ -10,41 +10,57 @@
 }:
 let
   cfg = config.my.dev;
-  gitCfg = config.my.git;
-  inherit (config.my) primaryUser;
 
-  effectiveSigningKey =
-    if gitCfg.signingKey != null then
-      gitCfg.signingKey
-    else if gitCfg.signingFormat == "ssh" && gitCfg.sshPublicKey != null then
-      "~/.ssh/id_ed25519.pub"
-    else
-      null;
+  # Build per-user tmpfiles rules for declarative Git identity, SSH signing & public key.
+  # Private keys stay encrypted in Bitwarden; only public keys & Git config live in the store.
+  mkUserGitRules =
+    username: gitCfg:
+    let
+      effectiveSigningKey =
+        if gitCfg.signingKey != null then
+          gitCfg.signingKey
+        else if gitCfg.signingFormat == "ssh" && gitCfg.sshPublicKey != null then
+          "~/.ssh/id_ed25519.pub"
+        else
+          null;
 
-  hasUserGitConfig =
-    gitCfg.userName != null || gitCfg.userEmail != null || effectiveSigningKey != null;
+      hasUserGitConfig =
+        gitCfg.userName != null || gitCfg.userEmail != null || effectiveSigningKey != null;
 
-  userGitConfig = pkgs.writeText "user-git-config" (
-    lib.optionalString (gitCfg.userName != null || gitCfg.userEmail != null || effectiveSigningKey != null) (
-      "[user]\n"
-      + lib.optionalString (gitCfg.userName != null) "\tname = ${gitCfg.userName}\n"
-      + lib.optionalString (gitCfg.userEmail != null) "\temail = ${gitCfg.userEmail}\n"
-      + lib.optionalString (effectiveSigningKey != null) "\tsigningkey = ${effectiveSigningKey}\n"
-    )
-    + lib.optionalString (effectiveSigningKey != null) (
-      "\n[gpg]\n"
-      + "\tformat = ${gitCfg.signingFormat}\n"
-      + lib.optionalString (gitCfg.signingFormat == "ssh" && gitCfg.sshPublicKey != null && gitCfg.userEmail != null) (
-        "\n[gpg \"ssh\"]\n" + "\tallowedSignersFile = ~/.ssh/allowed_signers\n"
-      )
-      + lib.optionalString gitCfg.signCommits (
-        "\n[commit]\n\tgpgsign = true\n\n[tag]\n\tgpgsign = true\n"
-      )
-    )
-  );
+      userGitConfig = pkgs.writeText "git-config-${username}" (
+        lib.optionalString hasUserGitConfig (
+          "[user]\n"
+          + lib.optionalString (gitCfg.userName != null) "\tname = ${gitCfg.userName}\n"
+          + lib.optionalString (gitCfg.userEmail != null) "\temail = ${gitCfg.userEmail}\n"
+          + lib.optionalString (effectiveSigningKey != null) "\tsigningkey = ${effectiveSigningKey}\n"
+        )
+        + lib.optionalString (effectiveSigningKey != null) (
+          "\n[gpg]\n"
+          + "\tformat = ${gitCfg.signingFormat}\n"
+          + lib.optionalString
+            (gitCfg.signingFormat == "ssh" && gitCfg.sshPublicKey != null && gitCfg.userEmail != null)
+            ("\n[gpg \"ssh\"]\n" + "\tallowedSignersFile = ~/.ssh/allowed_signers\n")
+          + lib.optionalString gitCfg.signCommits "\n[commit]\n\tgpgsign = true\n\n[tag]\n\tgpgsign = true\n"
+        )
+      );
 
-  sshPublicKeyFile = pkgs.writeText "id_ed25519.pub" "${gitCfg.sshPublicKey}\n";
-  allowedSignersFile = pkgs.writeText "allowed_signers" "${gitCfg.userEmail} ${gitCfg.sshPublicKey}\n";
+      sshPublicKeyFile = pkgs.writeText "id_ed25519-${username}.pub" "${gitCfg.sshPublicKey}\n";
+      allowedSignersFile = pkgs.writeText "allowed_signers-${username}" "${gitCfg.userEmail} ${gitCfg.sshPublicKey}\n";
+    in
+    lib.optionals hasUserGitConfig [
+      "d %h/.config/git 0755 - - -"
+      "L+ %h/.config/git/config - - - - ${userGitConfig}"
+    ]
+    ++ lib.optionals (gitCfg.sshPublicKey != null) (
+      [
+        "d %h/.ssh 0700 - - -"
+        "L+ %h/.ssh/id_ed25519.pub - - - - ${sshPublicKeyFile}"
+      ]
+      ++ lib.optional (gitCfg.userEmail != null)
+        "L+ %h/.ssh/allowed_signers - - - - ${allowedSignersFile}"
+    );
+
+  activeUserGit = lib.filterAttrs (u: _: builtins.elem u config.my.users) config.my.userGit;
 
   zedSettings = pkgs.writeText "zed-settings.json" (
     builtins.toJSON {
@@ -172,22 +188,12 @@ in
       };
     })
 
-    # --- 5. Declarative Per-User Git Identity, SSH Signing & Public Key ---
-    # Private keys live encrypted in Bitwarden; only public keys & Git config are declared here.
-    (lib.mkIf (hasUserGitConfig || gitCfg.sshPublicKey != null) {
-      systemd.user.tmpfiles.users.${primaryUser}.rules =
-        lib.optionals hasUserGitConfig [
-          "d %h/.config/git 0755 - - -"
-          "L+ %h/.config/git/config - - - - ${userGitConfig}"
-        ]
-        ++ lib.optionals (gitCfg.sshPublicKey != null) (
-          [
-            "d %h/.ssh 0700 - - -"
-            "L+ %h/.ssh/id_ed25519.pub - - - - ${sshPublicKeyFile}"
-          ]
-          ++ lib.optional (gitCfg.userEmail != null)
-            "L+ %h/.ssh/allowed_signers - - - - ${allowedSignersFile}"
-        );
+    # --- 5. Declarative Multi-User Git Identity, SSH Signing & Public Keys ---
+    # Each user in `my.userGit.<username>` gets isolated ~/.config/git/config & ~/.ssh/*.pub.
+    (lib.mkIf (activeUserGit != { }) {
+      systemd.user.tmpfiles.users = lib.mapAttrs (username: gitCfg: {
+        rules = mkUserGitRules username gitCfg;
+      }) activeUserGit;
     })
   ];
 }

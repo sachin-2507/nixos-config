@@ -2,19 +2,19 @@
 
 A modular, multi-host, multi-user, multi-architecture NixOS flake designed for **Aurora Silicon NixOS** (Apple Silicon Macs, `aarch64-linux`) and standard Linux machines (`x86_64-linux` / `aarch64-linux`).
 
-Built around a cohesive, **zero-Qt, pure-Wayland desktop** (**Niri** + **Noctalia v5** + **COSMIC Rust apps**) with unified dynamic theming (**Obsidian** palette syncing live across Shell, Login Greeter, Niri, COSMIC apps & terminal, GTK3/4, Helix, and `btop`), a native **System Controls** Luau panel (Auto-Brightness, True Tone, Top Bar, Bottom Dock, Lid Close, Idle Sleep, Boot macOS Next), and full Bazzite-style ergonomics (`just`, rootless Podman/Distrobox, declarative Flathub/Flatpak sync, native Steam/GameMode/Gamescope gaming)—without Home Manager or external flake bloat.
+Built around a cohesive, **zero-Qt, pure-Wayland desktop** (**Niri** + **Noctalia v5** + **COSMIC Rust apps**) with unified dynamic theming (**Obsidian** palette syncing live across Shell, Login Greeter, Niri, COSMIC apps & terminal, Zed, GTK3/4, Helix, and `btop`), a native **System & Connect Hub** Luau panel (Auto-Brightness, True Tone, ProMotion / Refresh Rate, Hardware Privacy Indicator, Top Bar, Bottom Dock, Lid Close, Idle Sleep, Boot macOS Next, plus Continuity toggles), and full Bazzite-style ergonomics (`ujust`, rootless Podman/Distrobox, declarative Flathub/Flatpak sync, native Steam/GameMode/Gamescope gaming)—without Home Manager or external flake bloat.
 
 ---
 
 ## Highlights
 
 - **Pure-Wayland, Zero-Qt, Cohesive Desktop:**
-  - **Compositor:** [Niri](https://github.com/niri-wm/niri) (`26.04` + automatic upstream `#4629` DRM `CTM` Night Light patch on Apple Silicon) — scrollable tiling with 1:1 trackpad gestures, ProMotion VRR, HiDPI, per-output notch struts on MacBooks, smart per-app widths, and on-demand `xwayland-satellite`.
-  - **Shell & Login:** [Noctalia v5](https://noctalia.dev/) (pure C++/Cairo/Wayland) + `noctalia-greeter` on `greetd` — composable config generated directly from `my.*` options (37px notch-blending bar on MacBooks or 34px centered-clock bar on standard monitors, smart auto-hide bottom dock with app launcher & auto-filtered pinned apps, Touch ID + blurred-desktop lockscreen, auto-synced greeter, automatic timezone, native polkit agent, MRU carousel window switcher).
-  - **Native System & Connect Hub (`aurora/controls`):** Hardware-adaptive 2-tab Noctalia v5 Luau panel (`System` | `Connect`) + subtle top-bar **Connect** indicator widget. **System** (`Mod+Shift+M` / right-click notch) controls Auto-Brightness (+ Reset), True Tone, Top Bar, Bottom Dock, Lid Close (`Caffeine Guard` / `Always Suspend` / `Stay Awake`), Idle Sleep, and Boot macOS Next. **Connect** (`Mod+Shift+K` / top-bar indicator) gives 1-click toggles & launchers for Tailscale, AirPlay Receiver (`UxPlay`), Syncthing, Universal Control (`lan-mouse`), LocalSend, Valent, Android Mirror (`scrcpy`), and Bitwarden.
-  - **Passkeys, Chrome & Cross-Device Continuity:** Official **Google Chrome** (`aarch64-linux` + `x86_64-linux` native Wayland HiDPI, VA-API, 2-finger macOS swipe, Bluetooth caBLE QR passkeys), **Bitwarden** (Desktop Touch ID/Polkit unlock + SSH agent + `rbw` + auto-installed Firefox & Chrome extensions), **LocalSend** (AirDrop), **Valent** (zero-Qt KDE Connect for Android/iOS), **Tailscale** (zero-sudo UI toggle), **Syncthing**, **lan-mouse** (Universal Control), **UxPlay** (AirPlay 2 receiver), **scrcpy** (Android mirroring), **usbmuxd/ifuse/gvfs** (USB-C iPhone files in COSMIC Files), **rclone**, and a pure-Rust modern shell (**starship**, **atuin** synced history, **zoxide**, **fzf**, **rg**, **fd**, **eza**, **bat**, **mosh**).
-  - **Unified Live Theme Engine:** Custom **Obsidian** palette (`#111114` surface + `#8ab4f8` sapphire accent) synced live across **Niri**, **COSMIC UI & Terminal**, **GTK3/GTK4 (`adw-gtk3`)**, **Helix**, **btop**, and **Noctalia Greeter**.
-  - **Core Apps & Native File Picker:** Pure Rust/Iced COSMIC apps (`cosmic-term`, `cosmic-files` with declarative right-click sharing & dev `context_actions`, `cosmic-edit`, `cosmic-store` — 100% cached from `cache.nixos.org`) plus `xdg-desktop-portal-cosmic` (`FileChooser = cosmic`) so every app uses the native Obsidian COSMIC file picker, alongside native Wayland `imv`, `mpv` (AVD VA-API on Apple Silicon, `auto-safe` on Linux), and `helix`.
+  - **Compositor:** [Niri](https://github.com/niri-wm/niri) (`26.04` + automatic upstream `#4629` DRM `CTM` Night Light patch on Apple Silicon) — scrollable tiling with 1:1 trackpad gestures, ProMotion VRR (with automatic on-demand VRR rules for `mpv`, `gamescope`, and Steam games), HiDPI, per-output notch struts on MacBooks, smart per-app widths, floating COSMIC file dialogs, and on-demand `xwayland-satellite`.
+  - **Shell & Login:** [Noctalia v5](https://noctalia.dev/) (pure C++/Cairo/Wayland) + `noctalia-greeter` on `greetd` — composable config generated directly from `my.*` options (37px notch-blending bar on MacBooks or 34px centered-clock bar on standard monitors, icons-only active-workspace taskbar, iStat-style live CPU sparkline / SoC temp / RAM / network speed telemetry, smart auto-hide bottom dock with app launcher & auto-filtered pinned apps, Touch ID + blurred-desktop lockscreen, auto-synced greeter, automatic timezone, native polkit agent, MRU carousel window switcher).
+  - **Native System & Connect Hub (`aurora/controls`):** Hardware-adaptive 2-tab Noctalia v5 Luau panel (`System` | `Connect`) + subtle top-bar **Connect** indicator widget. **System** (`Mod+Shift+M` / right-click notch) controls Auto-Brightness (+ Reset), zero-fork True Tone, **Refresh Rate / ProMotion** (`120 Hz` / `ProMotion` VRR / `60 Hz` via `display-refresh`), Hardware Privacy Indicator, Top Bar, Bottom Dock, Lid Close (`Caffeine Guard` / `Always Suspend` / `Stay Awake`), Idle Sleep, and Boot macOS Next. **Connect** (`Mod+Shift+K` / top-bar indicator) gives 1-click toggles & launchers for Tailscale, AirPlay Receiver (`UxPlay`), Syncthing, Universal Control (`lan-mouse`), LocalSend, Valent, Android Mirror (`scrcpy`), and Bitwarden.
+  - **Passkeys, Chrome, Git SSH Signing & Continuity:** Official **Google Chrome** (`aarch64-linux` + `x86_64-linux` native Wayland HiDPI, VA-API, 2-finger macOS swipe, Bluetooth caBLE QR passkeys), **Bitwarden** (Desktop Touch ID/Polkit unlock + SSH Agent `IdentityAgent` + `rbw` + auto-installed Firefox & Chrome extensions), Secure Enclave Touch ID FIDO2 (`aurora.fido`), multi-user declarative Git SSH commit signing (`my.userGit.<user>`) + `gnupg`/`pinentry-gnome3`, **LocalSend** (AirDrop), **Valent** (zero-Qt KDE Connect for Android/iOS), **Tailscale** (zero-sudo UI toggle + Taildrop), **Syncthing**, **lan-mouse** (Universal Control), **UxPlay** (AirPlay 2 receiver), **scrcpy** (Android mirroring), **usbmuxd/ifuse/gvfs** (USB-C iPhone files in COSMIC Files), **rclone**, and a pure-Rust modern shell (**starship**, **atuin** synced history, **zoxide**, **fzf**, **rg**, **fd**, **eza**, **bat**, **mosh**).
+  - **Unified Live Theme Engine:** Custom **Obsidian** palette (`#111114` surface + `#8ab4f8` sapphire accent) + 3 curated dark wallpapers (`obsidian.jpg`, `sapphire-silk.jpg`, `midnight-titanium.jpg`) synced live across **Niri**, **COSMIC UI & Terminal**, **Zed**, **GTK3/GTK4 (`adw-gtk3`)**, **Helix**, **btop**, and **Noctalia Greeter**.
+  - **Core Apps, Screen Recording & Native File Picker:** Pure Rust/Iced COSMIC apps (`cosmic-term`, `cosmic-files` with declarative right-click sharing & dev `context_actions`, `cosmic-edit`, `cosmic-store` — 100% cached from `cache.nixos.org`) plus `xdg-desktop-portal-cosmic` (`FileChooser = cosmic`) so every app uses the floating Obsidian COSMIC file picker, alongside native Wayland `imv`, `mpv` (AVD VA-API on Apple Silicon, `auto-safe` on Linux), **Kooha** PipeWire screen recorder (`Mod+Shift+6`), and `helix`.
 - **Truly Modular Across Macs & Linux PCs:**
   - **Aurora Silicon Macs:** Preserves `sudo aurora-update`, GRUB/Stage 2 trial updates, binary caches, Apple Silicon kernel, Mesa/Vulkan, AVD VA-API, `speakerguardd-v2`, Touch ID/SEP, and `aurora-flatpak-gl`.
   - **Standard Linux (`x86_64-linux` / `aarch64-linux`):** `modules/core/workstation.nix` automatically wires PipeWire, NetworkManager, Bluetooth, `hardware.graphics`, Firefox, `power-profiles-daemon`, `zramSwap`, `printing`, `udisks2`, and `fwupd` with `lib.mkDefault` so any Linux laptop or desktop boots fully functional out of the box.
@@ -43,32 +43,33 @@ nixos-config/
 ├── modules/
 │   ├── options.nix                # Central `my.*` option declarations
 │   ├── core/
-│   │   ├── common.nix             # Base CLI, fonts, timezone, logind, nh, ujust + ~/.config/just/justfile
+│   │   ├── common.nix             # Base CLI, fonts, SSD journald, timezone, logind, nh, ujust (~/.config/just/justfile)
 │   │   ├── workstation.nix        # Cross-platform desktop plumbing (PipeWire, NM, BT, Firefox policies, zram)
-│   │   ├── aurora.nix             # Aurora minimal profile, aurora.update.flake, cec=false, Secure Enclave FIDO2
-│   │   ├── aurora-ambient.nix     # Apple Silicon True Tone (CTM) + ambient.kdl (native auto-brightness via Aurora)
+│   │   ├── aurora.nix             # Aurora minimal profile, aurora.update.flake, cec=false, Secure Enclave FIDO2, SoC temp
+│   │   ├── aurora-ambient.nix     # Zero-fork Apple Silicon True Tone (CTM) + ambient.kdl (native brightness via Aurora)
 │   │   └── flatpak.nix            # Declarative Flathub remote + Flatpak app sync
 │   ├── desktop/
-│   │   ├── niri-noctalia.nix      # Niri + Noctalia v5 + Greeter + COSMIC apps + 3-mode lid guard
-│   │   ├── noctalia-config.nix    # Single-source composable Noctalia TOML generator
+│   │   ├── niri-noctalia.nix      # Niri + Noctalia v5 + Greeter + COSMIC apps/portal + Kooha + display-refresh + lid guard
+│   │   ├── noctalia-config.nix    # Single-source composable Noctalia TOML generator (with iStat bar telemetry)
 │   │   └── niri-v26.04-apple-ctm.patch # Backport of niri#4629 CTM fallback for appledrm
 │   └── profiles/
 │       ├── chrome.nix             # Official Google Chrome (Wayland HiDPI, VA-API, 2-finger swipe, caBLE)
-│       ├── passkeys.nix           # FIDO2 udev + Bitwarden Desktop/CLI + auto Firefox & Chrome extensions
+│       ├── passkeys.nix           # FIDO2 udev + Bitwarden Desktop/CLI + SSH IdentityAgent + auto browser extensions
 │       ├── continuity.nix         # LocalSend, Valent, Tailscale, Syncthing, lan-mouse, UxPlay, scrcpy, iOS USB, rclone
 │       ├── shell.nix              # starship, atuin synced history, zoxide, fzf, rg, fd, eza, bat, mosh
-│       ├── dev.nix                # Zed Editor (live Noctalia theme), mise + nix-ld, direnv, gh, lazygit, delta, nixd, nixfmt
+│       ├── dev.nix                # Zed (live Noctalia theme), mise + nix-ld, direnv, gh, lazygit, delta, gnupg, userGit
 │       ├── antigravity.nix        # Arch-aware Google Antigravity App + Wayland HiDPI
-│       ├── gaming.nix             # Arch-aware Steam + GameMode + Gamescope + MangoHud
+│       ├── gaming.nix             # Arch-aware Steam (LAN/Remote Play) + GameMode (auto group) + Gamescope (CAP_SYS_NICE) + MangoHud
 │       └── containers.nix         # Rootless Podman (Docker compat) + Distrobox + podman-tui
 └── dotfiles/
     ├── niri/config.kdl            # Shared Niri config (includes host.kdl, ambient.kdl, noctalia.kdl, local.kdl)
     ├── noctalia/
     │   ├── palettes/Obsidian.json # Neutral Obsidian dark + light Material 3 palette
-    │   ├── wallpapers/obsidian.jpg# Default Obsidian dark glass wallpaper
-    │   ├── plugins/controls/      # Native Luau `aurora/controls` System Controls plugin
-    │   └── templates/cosmic/      # Native Noctalia user templates for live COSMIC UI & Term sync
+    │   ├── wallpapers/            # Curated studio dark wallpapers (obsidian, sapphire-silk, midnight-titanium)
+    │   ├── plugins/controls/      # Native Luau `aurora/controls` System & Connect Hub plugin
+    │   └── templates/             # Live Noctalia user templates for COSMIC UI/Term & Zed Editor
     ├── cosmic/                    # Fonts, compact tiling headerbars, borderless COSMIC Term defaults
+    ├── fastfetch/config.jsonc     # Obsidian/Sapphire fastfetch layout (`neofetch` alias)
     ├── helix/config.toml          # Writable seed config (uses Noctalia live theme)
     ├── btop/btop.conf             # Writable seed config (uses Noctalia live theme)
     └── xdg/                       # Declarative default applications & launcher cleanup
@@ -94,15 +95,16 @@ Every host declares only the features it wants inside `hosts/<name>/default.nix`
 | `my.desktop.niriNoctalia.palette` | `str` (`"Obsidian"`) | Default Noctalia custom palette |
 | `my.desktop.niriNoctalia.wallpaper` | `path` (`obsidian.jpg`) | Default wallpaper synced to desktop & greeter |
 | `my.desktop.niriNoctalia.hostNiriConfig` | `null \| path` (`null`) | Per-host Niri outputs/struts file (`~/.config/niri/host.kdl`) |
-| `my.ambientDisplay.enable` | `bool` (`false`) | Apple Silicon ALS Auto-Brightness, True Tone (`CTM`), and `Mod+Shift+T` shortcut |
+| `my.ambientDisplay.enable` | `bool` (`false`) | Zero-fork Apple Silicon True Tone (`CTM`) + `Mod+Shift+T` *(brightness handled natively by `aurora-display-light`)* |
 | `my.browsers.chrome.enable` | `bool` (`false`) | Official Google Chrome (native Wayland HiDPI, VA-API, 2-finger swipe, caBLE passkeys) |
-| `my.passkeys.enable` / `.bitwarden.*` | `bool` (`false`) | FIDO2/YubiKey udev + Bitwarden Desktop (autostart, dark/SSH-agent defaults, `SSH_AUTH_SOCK`), `rbw`, auto browser extensions |
+| `my.passkeys.enable` / `.bitwarden.*` | `bool` (`false`) | FIDO2/YubiKey udev + Bitwarden Desktop (autostart, dark/SSH-agent defaults, `SSH_AUTH_SOCK`, `IdentityAgent`), `rbw`, auto browser extensions |
 | `my.continuity.enable` *(+ 9 sub-toggles)* | `bool` (`false`) | LocalSend, Valent, Tailscale, Syncthing, `lan-mouse`, UxPlay AirPlay, `scrcpy`, iPhone USB-C, `rclone` |
 | `my.shell.modern.enable` | `bool` (`false`) | `starship`, `atuin` synced history, `zoxide`, `fzf`, `ripgrep`, `fd`, `eza`, `bat`, `mosh`, `onefetch`, `dysk`, `dust` |
-| `my.dev.enable` *(+ `.zed`, `.mise`, `.tools`)* | `bool` (`false`) | **Zed** (live Noctalia theme), **`mise`** + `nix-ld` + `nix-direnv`, `gh`, `lazygit`, `delta`, `nixd`, `nixfmt` |
+| `my.dev.enable` *(+ `.zed`, `.mise`, `.tools`, `.gpg`)* | `bool` (`false`) | **Zed** (live Noctalia theme), **`mise`** + `nix-ld` + `nix-direnv`, `gh`, `lazygit`, `delta`, `nixd`, `nixfmt`, `gnupg` + `pinentry-gnome3` |
+| `my.userGit.<user>.*` | `attrsOf submodule` | Multi-user declarative `~/.config/git/config`, SSH commit signing, `~/.ssh/id_ed25519.pub` & `allowed_signers` *(set in `users/<name>.nix`)* |
 | `my.flatpak.enable` / `.apps` | `bool` / `[str]` | Flathub remote + automatic system Flatpak app installation |
 | `my.antigravity.enable` | `bool` (`false`) | Google Antigravity desktop app + native Wayland HiDPI |
-| `my.gaming.enable` | `bool` (`false`) | Steam + GameMode + Gamescope (WSI on `x86_64`) + MangoHud + GPU tools |
+| `my.gaming.enable` | `bool` (`false`) | Steam (LAN transfer + Remote Play firewall) + GameMode (auto `gamemode` group) + Gamescope (`CAP_SYS_NICE`, WSI on `x86_64`) + MangoHud |
 | `my.containers.enable` | `bool` (`false`) | Rootless Podman (Docker compat), Distrobox, `podman-tui`, auto `podman` group |
 
 ---
@@ -155,7 +157,7 @@ Every host declares only the features it wants inside `hosts/<name>/default.nix`
 2. Add `"<name>"` to that host's `users = [ ... ]` list in `flake.nix`.
 3. `git add users/<name>.nix flake.nix && ujust switch`.
 
-Every user in `users` automatically receives `podman` access (if `my.containers.enable`), `networkmanager` access (on standard Linux), `noctalia-greeter` sync, global `ujust` (`~/.config/just/justfile`), XDG MIME defaults, and all shared dotfiles.
+Every user in `users` automatically receives `podman` access (if `my.containers.enable`), `gamemode` access (if `my.gaming.enable`), `networkmanager` access (on standard Linux), `noctalia-greeter` sync, global `ujust` (`~/.config/just/justfile`), XDG MIME defaults, and all shared dotfiles. Per-user Git identity and SSH signing keys are configured cleanly via `my.userGit.<username>` inside `users/<name>.nix`.
 
 ---
 
@@ -192,7 +194,7 @@ Bazzite-style **`ujust`** runs from **any directory** (backed cleanly by `~/.con
 | `Mod+Return` / `Mod+T` | COSMIC Terminal *(borderless; `Ctrl+Shift+T` tabs, `Ctrl+Shift+,` settings)* |
 | `Mod+E` / `Mod+B` / `Mod+G` / `Mod+Z` / `Mod+A` | COSMIC Files / Firefox / Google Chrome / Zed Editor / Antigravity |
 | `Mod+S` *(or left-click top bar / notch)* | **Control Center** Home |
-| `Mod+Shift+M` *(or right-click top bar / notch)* | Native **System Controls** Tab (Ambient, Top Bar, Bottom Dock, Lid Close, Idle Sleep) |
+| `Mod+Shift+M` *(or right-click top bar / notch)* | Native **System Controls** Tab (Ambient, Refresh Rate / ProMotion, Privacy Dot, Bar, Dock, Lid Close, Idle Sleep) |
 | `Mod+Shift+K` *(or top-bar Connect icon)* | Native **Connect & Sync** Tab (Tailscale, AirPlay, Syncthing, Universal Control, LocalSend, Valent, Android Mirror, Bitwarden) |
 | `Mod+V` / `Mod+N` / `Mod+Shift+,` | Clipboard History / Notifications / Noctalia Settings |
 | `Mod+Shift+3` / `4` / `5` / `6` | Fullscreen / Region (`Mod+Shift+S`, `Print`) / Annotate / **Screen Recorder (Kooha)** |

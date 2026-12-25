@@ -22,7 +22,7 @@
   };
 
   # Optional declarative Git identity & SSH commit signing (private key lives in Bitwarden):
-  # my.git = {
+  # my.userGit.alice = {
   #   userName = "Alice Example";
   #   userEmail = "alice@example.com";
   #   signingFormat = "ssh";
