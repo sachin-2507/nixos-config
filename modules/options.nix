@@ -260,6 +260,53 @@ in
         default = devDefault;
         description = "Install GitHub CLI (gh), lazygit, delta git pager, nixd LSP, and nixfmt.";
       };
+
+      gpg.enable = mkOption {
+        type = types.bool;
+        default = devDefault;
+        description = "Install GnuPG (`gpg`) and `gpg-agent` with GCR4/Wayland `pinentry-gnome3` (zero Qt, zero GTK2).";
+      };
+    };
+
+    git = {
+      userName = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        description = "Primary user's Git author name (set in users/<name>.nix, never hardcoded in modules).";
+      };
+
+      userEmail = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        description = "Primary user's Git author email (set in users/<name>.nix).";
+      };
+
+      sshPublicKey = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        description = "Primary user's public SSH key deployed to ~/.ssh/id_ed25519.pub (0644) and ~/.ssh/allowed_signers.";
+      };
+
+      signingFormat = mkOption {
+        type = types.enum [
+          "ssh"
+          "openpgp"
+        ];
+        default = "ssh";
+        description = "Git commit/tag signing format ('ssh' works seamlessly with Bitwarden Touch ID SSH agent).";
+      };
+
+      signingKey = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        description = "Optional explicit Git signing key (defaults to ~/.ssh/id_ed25519.pub when sshPublicKey is set).";
+      };
+
+      signCommits = mkOption {
+        type = types.bool;
+        default = true;
+        description = "Automatically sign Git commits and tags when a signing key is configured.";
+      };
     };
 
     flatpak = {

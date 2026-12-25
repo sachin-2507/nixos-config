@@ -121,7 +121,12 @@ in
           };
         };
 
-        # Wire SSH_AUTH_SOCK to Bitwarden's Touch ID SSH agent when available.
+        # Wire SSH_AUTH_SOCK & OpenSSH IdentityAgent to Bitwarden's Touch ID SSH agent.
+        programs.ssh.extraConfig = lib.mkIf bw.sshAgent ''
+          Host *
+            IdentityAgent ~/.bitwarden-ssh-agent.sock
+        '';
+
         programs.bash.interactiveShellInit = lib.mkIf bw.sshAgent ''
           if [ -S "$HOME/.bitwarden-ssh-agent.sock" ]; then
             export SSH_AUTH_SOCK="$HOME/.bitwarden-ssh-agent.sock"

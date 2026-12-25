@@ -20,4 +20,13 @@
       # fd
     ];
   };
+
+  # Optional declarative Git identity & SSH commit signing (private key lives in Bitwarden):
+  # my.git = {
+  #   userName = "Alice Example";
+  #   userEmail = "alice@example.com";
+  #   signingFormat = "ssh";
+  #   signCommits = true;
+  #   sshPublicKey = "ssh-ed25519 AAAA... alice@example.com";
+  # };
 }
