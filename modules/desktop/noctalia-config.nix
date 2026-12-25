@@ -56,7 +56,7 @@ let
     ++ lib.optional cfg.notchBar "clock"
     ++ [ "session" ];
 in
-tomlFormat.generate "noctalia-config.toml" {
+tomlFormat.generate "noctalia-config.toml" ({
   bar = {
     order = [ "default" ];
     default = {
@@ -410,3 +410,6 @@ tomlFormat.generate "noctalia-config.toml" {
     { type = "aurora/controls:panel_open"; }
   ];
 }
+// lib.optionalAttrs config.my.isAurora {
+  system.monitor.cpu_temp_sensor_path = "/run/aurora-soc-temp";
+})
