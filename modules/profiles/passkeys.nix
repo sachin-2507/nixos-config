@@ -13,20 +13,6 @@ let
   cfg = config.my.passkeys;
   bw = cfg.bitwarden;
 
-  # Pass --gtk-version=4 to Bitwarden's Electron 45 runtime so native Wayland
-  # file pickers (Choose File / Import / Export / Attachments) route cleanly
-  # through xdg-desktop-portal-gtk on Niri (matching Google Chrome).
-  bitwardenPkg = pkgs.symlinkJoin {
-    name = "bitwarden-desktop-${pkgs.bitwarden-desktop.version}";
-    paths = [ pkgs.bitwarden-desktop ];
-    nativeBuildInputs = [ pkgs.makeWrapper ];
-    postBuild = ''
-      rm -f "$out/bin/bitwarden"
-      makeWrapper "${pkgs.bitwarden-desktop}/bin/bitwarden" "$out/bin/bitwarden" \
-        --add-flags "--gtk-version=4"
-    '';
-  };
-
   # Safely seed non-secret Bitwarden global defaults (Dark Theme + SSH Agent) on first run
   # without ever overwriting existing user preferences or encrypted vault state.
   bitwardenSeedScript = pkgs.writeShellApplication {
@@ -83,7 +69,7 @@ in
       # --- Bitwarden Cross-Platform Passkey Vault + CLI + Browser Extensions ---
       (lib.mkIf bw.enable {
         environment.systemPackages = [
-          bitwardenPkg
+          pkgs.bitwarden-desktop
           pkgs.rbw
         ];
 
@@ -105,17 +91,23 @@ in
 
         # Declarative background autostart using the live Nix store path (never goes stale
         # after garbage collection, unlike Bitwarden's self-written ~/.config/autostart file).
+        # Wait for xdg-desktop-portal.service because Electron/Chromium probes
+        # org.freedesktop.portal.FileChooser once at startup and caches the result.
         systemd.user.services.bitwarden = lib.mkIf bw.autostart {
           description = "Bitwarden Desktop Vault & SSH Agent";
           partOf = [ "graphical-session.target" ];
           after = [
             "graphical-session.target"
+            "xdg-desktop-portal.service"
             "bitwarden-seed.service"
           ];
-          wants = [ "bitwarden-seed.service" ];
+          wants = [
+            "xdg-desktop-portal.service"
+            "bitwarden-seed.service"
+          ];
           wantedBy = [ "graphical-session.target" ];
           serviceConfig = {
-            ExecStart = "${bitwardenPkg}/bin/bitwarden --autostart";
+            ExecStart = "${pkgs.bitwarden-desktop}/bin/bitwarden --autostart";
             Restart = "on-failure";
             RestartSec = 5;
           };

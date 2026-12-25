@@ -121,7 +121,7 @@ window-rule {
 }
 
 window-rule {
-    match app-id=r#"^(com\.github\.tchx84\.Flatseal|org\.localsend\.localsend_app|localsend_app|ca\.andyholmes\.Valent|scrcpy|io\.github\.seadve\.Kooha)$"#
+    match app-id=r#"^(com\.system76\.CosmicFilesDialog|com\.github\.tchx84\.Flatseal|org\.localsend\.localsend_app|localsend_app|ca\.andyholmes\.Valent|scrcpy|io\.github\.seadve\.Kooha)$"#
     open-floating true
 }
 
