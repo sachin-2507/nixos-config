@@ -411,5 +411,5 @@ tomlFormat.generate "noctalia-config.toml" ({
   ];
 }
 // lib.optionalAttrs config.my.isAurora {
-  system.monitor.cpu_temp_sensor_path = "/run/aurora-soc-temp";
+  system.monitor.cpu_temp_sensor_path = "/run/aurora-soc/temp1_input";
 })

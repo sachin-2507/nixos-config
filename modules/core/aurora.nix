@@ -34,16 +34,17 @@ in
     # whenever the passkeys profile is enabled on Apple Silicon.
     aurora.fido.enable = lib.mkIf config.my.passkeys.enable (mkAuroraDefault true);
 
-    # Provide a boot-stable path for Apple Silicon's SoC die temperature sensor so
-    # desktop monitors (e.g. Noctalia sysmon) never break if thermal_zoneN renumbers.
+    # Provide a boot-stable `temp1_input` path for Apple Silicon's SoC die sensor so
+    # desktop monitors (Noctalia requires a `temp*_input` basename) never break if hwmonN renumbers.
     services.udev.extraRules = ''
-      ACTION=="add|change", SUBSYSTEM=="thermal", ATTR{type}=="macsmc_soc_die", RUN+="${pkgs.coreutils}/bin/ln -sfn /sys%p/temp /run/aurora-soc-temp"
+      ACTION=="add|change", SUBSYSTEM=="hwmon", ATTR{name}=="macsmc_soc_die", RUN+="${pkgs.coreutils}/bin/mkdir -p /run/aurora-soc", RUN+="${pkgs.coreutils}/bin/ln -sfn /sys%p/temp1_input /run/aurora-soc/temp1_input"
     '';
 
     system.activationScripts.auroraSocTemp = ''
-      for z in /sys/class/thermal/thermal_zone*; do
-        if [ -r "$z/type" ] && [ "$(cat "$z/type")" = "macsmc_soc_die" ] && [ -r "$z/temp" ]; then
-          ${pkgs.coreutils}/bin/ln -sfn "$(${pkgs.coreutils}/bin/readlink -f "$z/temp")" /run/aurora-soc-temp
+      for d in /sys/class/hwmon/hwmon*; do
+        if [ -r "$d/name" ] && [ "$(cat "$d/name")" = "macsmc_soc_die" ] && [ -r "$d/temp1_input" ]; then
+          ${pkgs.coreutils}/bin/mkdir -p /run/aurora-soc
+          ${pkgs.coreutils}/bin/ln -sfn "$(${pkgs.coreutils}/bin/readlink -f "$d/temp1_input")" /run/aurora-soc/temp1_input
           break
         fi
       done
