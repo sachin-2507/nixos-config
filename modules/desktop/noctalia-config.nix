@@ -89,7 +89,10 @@ tomlFormat.generate "noctalia-config.toml" {
         "taskbar"
         "media"
         "cpu"
+        "temp"
         "ram"
+        "net_rx"
+        "net_tx"
       ];
       center = lib.optional (!cfg.notchBar) "clock";
       end = barEnd;
@@ -116,17 +119,38 @@ tomlFormat.generate "noctalia-config.toml" {
       type = "taskbar";
       only_active_workspace = true;
       show_window_title = false;
-      taskbar_max_width = if cfg.notchBar then 320.0 else 460.0;
+      taskbar_max_width = if cfg.notchBar then 230.0 else 420.0;
     };
     cpu = {
       type = "sysmon";
       stat = "cpu_usage";
+      visualization = "graph";
+      show_glyph = true;
+      show_value = true;
+    };
+    temp = {
+      type = "sysmon";
+      stat = "cpu_temp";
       show_glyph = true;
     };
     ram = {
       type = "sysmon";
       stat = "ram_used";
       show_glyph = true;
+    };
+    net_rx = {
+      type = "sysmon";
+      stat = "net_rx";
+      show_glyph = true;
+      network_speed_compact = true;
+      network_speed_decimal_places = 0;
+    };
+    net_tx = {
+      type = "sysmon";
+      stat = "net_tx";
+      show_glyph = true;
+      network_speed_compact = true;
+      network_speed_decimal_places = 0;
     };
     privacy = {
       type = "privacy";
@@ -137,7 +161,7 @@ tomlFormat.generate "noctalia-config.toml" {
       hide_when_idle = true;
       hide_when_no_media = true;
       show_progress = true;
-      max_length = if cfg.notchBar then 140.0 else 200.0;
+      max_length = if cfg.notchBar then 115.0 else 200.0;
       min_length = 0.0;
     };
     notifications = {
