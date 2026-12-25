@@ -277,6 +277,162 @@ let
     + "]\n"
   );
 
+  # Portable Niri display refresh rate & ProMotion VRR helper (`display-refresh`).
+  # Auto-detects the primary output (prefers internal eDP-*, otherwise first monitor)
+  # and its native resolution's highest & 60 Hz modes from `niri msg -j outputs`.
+  # Modes:
+  #   max — Locked highest Hz with on-demand VRR (smooth desktop + VRR for video/games)
+  #   vrr — Always-on adaptive VRR / ProMotion (scales refresh down when idle)
+  #   60  — Capped 60 Hz (maximum battery endurance)
+  displayRefreshScript = pkgs.writeShellApplication {
+    name = "display-refresh";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.jq
+      niriPkg
+    ];
+    text = ''
+      state_dir="''${XDG_STATE_HOME:-$HOME/.local/state}/aurora-controls"
+      state_file="$state_dir/display_refresh"
+      cmd="''${1:-status}"
+
+      read_saved() {
+        local val=""
+        if [ -r "$state_file" ]; then
+          IFS= read -r val < "$state_file" || true
+          val="''${val//[[:space:]]/}"
+        fi
+        case "$val" in
+          max|vrr|60) printf '%s' "$val" ;;
+          *) printf 'max' ;;
+        esac
+      }
+
+      fmt_mhz() {
+        local mhz="$1"
+        printf '%d.%03d' "$(( mhz / 1000 ))" "$(( mhz % 1000 ))"
+      }
+
+      probe_output() {
+        local json=""
+        json="$(niri msg -j outputs 2>/dev/null || true)"
+        [ -n "$json" ] || return 1
+        printf '%s' "$json" | jq -r '
+          (
+            (keys_unsorted | map(select(startswith("eDP-"))) | first)
+            // (keys_unsorted | first)
+          ) as $name
+          | if $name == null then empty else
+              .[$name] as $o
+              | ($o.modes[$o.current_mode // 0]
+                  // ($o.modes | map(select(.is_preferred)) | first)
+                  // $o.modes[0]) as $cur
+              | if $cur == null then empty else
+                  ($o.modes | map(select(.width == $cur.width and .height == $cur.height))) as $same
+                  | ($same | max_by(.refresh_rate).refresh_rate) as $max_r
+                  | ($same
+                      | map(select(.refresh_rate >= 55000 and .refresh_rate <= 65000))
+                      | sort_by((.refresh_rate - 60000) | if . < 0 then -. else . end)
+                      | first | .refresh_rate // 0) as $r60
+                  | "\($name)\t\($cur.width)\t\($cur.height)\t\($cur.refresh_rate)\t\($max_r)\t\($r60)\t\(if $o.vrr_supported then 1 else 0 end)\t\(if $o.vrr_enabled then 1 else 0 end)"
+                end
+            end
+        '
+      }
+
+      case "$cmd" in
+        status)
+          info="$(probe_output || true)"
+          if [ -z "$info" ]; then
+            printf '0\t\t60\t0\t0\tmax\n'
+            exit 0
+          fi
+          IFS=$'\t' read -r out_name _w _h cur_mhz max_mhz mhz_60 vrr_sup vrr_en <<< "$info"
+          max_hz=$(( (max_mhz + 500) / 1000 ))
+          cur_hz=$(( (cur_mhz + 500) / 1000 ))
+          has_60=0
+          if (( mhz_60 > 0 && max_hz > 65 )); then
+            has_60=1
+          fi
+          supported=0
+          if (( vrr_sup == 1 || has_60 == 1 )); then
+            supported=1
+          fi
+          saved="$(read_saved)"
+          active="max"
+          if (( has_60 == 1 && cur_hz <= 65 )); then
+            active="60"
+          elif (( vrr_sup == 1 && vrr_en == 1 )); then
+            if [ "$saved" = "max" ]; then
+              active="max"
+            else
+              active="vrr"
+            fi
+          fi
+          printf '%d\t%s\t%d\t%d\t%d\t%s\n' "$supported" "$out_name" "$max_hz" "$vrr_sup" "$has_60" "$active"
+          ;;
+
+        set)
+          mode="''${2:-max}"
+          case "$mode" in
+            max|vrr|60) ;;
+            *)
+              echo "Usage: display-refresh set <max|vrr|60>" >&2
+              exit 2
+              ;;
+          esac
+          info="$(probe_output || true)"
+          [ -n "$info" ] || exit 1
+          IFS=$'\t' read -r out_name w h _cur_mhz max_mhz mhz_60 vrr_sup _vrr_en <<< "$info"
+          max_rate="$(fmt_mhz "$max_mhz")"
+          rate_60=""
+          if (( mhz_60 > 0 )); then
+            rate_60="$(fmt_mhz "$mhz_60")"
+          fi
+
+          mkdir -p "$state_dir"
+          printf '%s\n' "$mode" > "$state_file"
+
+          case "$mode" in
+            max)
+              niri msg output "$out_name" mode "''${w}x''${h}@''${max_rate}"
+              if (( vrr_sup == 1 )); then
+                niri msg output "$out_name" vrr --on-demand on
+              fi
+              ;;
+            vrr)
+              niri msg output "$out_name" mode "''${w}x''${h}@''${max_rate}"
+              if (( vrr_sup == 1 )); then
+                niri msg output "$out_name" vrr on
+              fi
+              ;;
+            60)
+              if (( vrr_sup == 1 )); then
+                niri msg output "$out_name" vrr off
+              fi
+              if [ -n "$rate_60" ]; then
+                niri msg output "$out_name" mode "''${w}x''${h}@''${rate_60}"
+              fi
+              ;;
+          esac
+          ;;
+
+        restore)
+          saved="$(read_saved)"
+          if [ "$saved" = "max" ]; then
+            exit 0
+          fi
+          exec "$0" set "$saved"
+          ;;
+
+        *)
+          echo "Usage: display-refresh <status|set <max|vrr|60>|restore>" >&2
+          exit 2
+          ;;
+      esac
+    '';
+  };
+
   mpvConfig = pkgs.writeText "mpv.conf" (
     if config.my.isAurora then
       ''
@@ -344,6 +500,18 @@ in
       };
     };
 
+    # Restore persisted ProMotion / refresh rate override once at login (0 bytes RAM after exit).
+    systemd.user.services.niri-display-refresh = {
+      description = "Restore persisted Niri display refresh rate / VRR mode";
+      partOf = [ "graphical-session.target" ];
+      after = [ "graphical-session.target" ];
+      wantedBy = [ "graphical-session.target" ];
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = "${displayRefreshScript}/bin/display-refresh restore";
+      };
+    };
+
     environment.systemPackages =
       (with pkgs; [
         # On-demand XWayland bridge for Niri (needed for Steam & Proton/X11 games)
@@ -356,6 +524,7 @@ in
         adwaita-icon-theme
         adw-gtk3
         copyPathScript
+        displayRefreshScript
       ])
       ++ (with cosmicPkgs; [
         # Pure Rust/Iced COSMIC apps (100% cached, zero Qt)

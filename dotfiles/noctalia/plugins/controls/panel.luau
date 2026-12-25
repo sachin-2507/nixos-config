@@ -15,6 +15,7 @@ local hasAls = false
 local hasDisplayLight = false
 local hasTrueTone = false
 local hasPrivacyControl = false
+local hasDisplayRefresh = false
 local hasBattery = false
 local hasAuroraBless = false
 
@@ -40,6 +41,14 @@ local activeTab = "system"
 local autoBrightness = true
 local trueTone = true
 local privacyDot = true
+local refreshSupported = false
+local refreshMaxHz = 120
+local refreshVrrSupported = false
+local refreshHas60 = false
+local refreshModeKey = "max" -- "max" | "vrr" | "60"
+local refreshOptions: { string } = {}
+local refreshOptionKeys: { string } = {}
+local refreshIndex = 0
 local barModeIndex = 0 -- 0 = Smart Auto-Hide, 1 = Always Visible, 2 = Hidden
 local dockModeIndex = 0 -- 0 = Smart Auto-Hide, 1 = Always Visible, 2 = Hidden
 local lidModeIndex = 0 -- 0 = Caffeine Guard, 1 = Always Suspend, 2 = Stay Awake
@@ -96,6 +105,7 @@ local function detectCapabilities()
   hasDisplayLight = noctalia.commandExists("aurora-display-light")
   hasTrueTone = noctalia.commandExists("aurora-ambient")
   hasPrivacyControl = noctalia.commandExists("aurora-control")
+  hasDisplayRefresh = noctalia.commandExists("display-refresh")
 
   -- Detect Apple Silicon ambient light + color temperature sensor & backlight
   local iioEntries = noctalia.listDir("/sys/bus/iio/devices")
@@ -195,8 +205,48 @@ end
 
 local render: () -> ()
 
+local function rebuildRefreshOptions()
+  refreshOptions = {}
+  refreshOptionKeys = {}
+  if not refreshSupported then
+    refreshIndex = 0
+    return
+  end
+  table.insert(refreshOptions, string.format("%d Hz", refreshMaxHz))
+  table.insert(refreshOptionKeys, "max")
+  if refreshVrrSupported then
+    table.insert(refreshOptions, if hasAls then "ProMotion" else "Adaptive VRR")
+    table.insert(refreshOptionKeys, "vrr")
+  end
+  if refreshHas60 then
+    table.insert(refreshOptions, "60 Hz")
+    table.insert(refreshOptionKeys, "60")
+  end
+  refreshIndex = 0
+  for i, key in refreshOptionKeys do
+    if key == refreshModeKey then
+      refreshIndex = i - 1
+      break
+    end
+  end
+end
+
+local function refreshSubtitle(): string
+  if refreshModeKey == "vrr" then
+    return if hasAls
+      then "Adaptive ProMotion VRR · scales down at idle"
+      else "Adaptive VRR · scales refresh rate when idle"
+  elseif refreshModeKey == "60" then
+    return "Capped at 60 Hz · max battery endurance"
+  end
+  if refreshVrrSupported then
+    return string.format("Locked %d Hz · VRR engages for video & games", refreshMaxHz)
+  end
+  return string.format("Full %d Hz refresh rate", refreshMaxHz)
+end
+
 local function pollSystemServices()
-  if (not hasDisplayLight and not hasPrivacyControl) or systemServicePolling then
+  if (not hasDisplayLight and not hasPrivacyControl and not hasDisplayRefresh) or systemServicePolling then
     return
   end
   systemServicePolling = true
@@ -206,7 +256,8 @@ local function pollSystemServices()
     table.concat({
       if hasDisplayLight then 'ab=$(systemctl --user is-active aurora-display-light.service 2>/dev/null || true)' else 'ab=""',
       if hasPrivacyControl then 'pv=$(aurora-control privacy status 2>/dev/null | head -n1 || true)' else 'pv=""',
-      'printf "%s\\n%s\\n" "$ab" "$pv"',
+      if hasDisplayRefresh then 'dr=$(display-refresh status 2>/dev/null | head -n1 || true)' else 'dr=""',
+      'printf "%s\\n%s\\n%s\\n" "$ab" "$pv" "$dr"',
     }, "; "),
   }
   noctalia.runAsync(cmd, function(res)
@@ -221,6 +272,18 @@ local function pollSystemServices()
       end
       if hasPrivacyControl then
         privacyDot = (string.find(lines[2] or "", ": on", 1, true) ~= nil)
+      end
+      if hasDisplayRefresh and (lines[3] or "") ~= "" then
+        local fields = {}
+        for part in string.gmatch(lines[3] .. "\t", "([^\t]*)\t") do
+          table.insert(fields, part)
+        end
+        refreshSupported = (fields[1] == "1")
+        refreshMaxHz = tonumber(fields[3] or "120") or 120
+        refreshVrrSupported = (fields[4] == "1")
+        refreshHas60 = (fields[5] == "1")
+        refreshModeKey = if (fields[6] or "") ~= "" then fields[6] else "max"
+        rebuildRefreshOptions()
       end
     end
     render()
@@ -486,6 +549,20 @@ local function buildSystemSections(): { UiNode }
       nil
     ))
   end
+  if hasDisplayRefresh and refreshSupported and #refreshOptions > 1 then
+    if #displayRows > 0 then
+      table.insert(displayRows, ui.separator({ thickness = 1, color = "outline_variant" }))
+    end
+    table.insert(displayRows, selectRow(
+      "refresh",
+      refreshModeKey ~= "60",
+      "Refresh Rate",
+      refreshSubtitle(),
+      refreshOptions,
+      refreshIndex,
+      "onRefreshModeChange"
+    ))
+  end
   if hasPrivacyControl then
     if #displayRows > 0 then
       table.insert(displayRows, ui.separator({ thickness = 1, color = "outline_variant" }))
@@ -500,7 +577,7 @@ local function buildSystemSections(): { UiNode }
     ))
   end
   if #displayRows > 0 then
-    table.insert(sections, card("Display & Ambient", displayRows))
+    table.insert(sections, card(if hasAls then "Display & Ambient" else "Display", displayRows))
   end
 
   table.insert(sections, card("Shell & Layout", {
@@ -929,10 +1006,35 @@ function onToggleTrueTone(value)
   if not trueTone then
     noctalia.runAsync({ "noctalia", "msg", "nightlight-temperature-clear" })
   end
+  -- Wake zero-fork aurora-ambient daemon immediately so True Tone applies with 0ms delay.
+  noctalia.runAsync({
+    "sh",
+    "-c",
+    'f="${XDG_RUNTIME_DIR:-/tmp}/aurora-ambient.wake"; [ -p "$f" ] && printf "\\n" | timeout 0.2 tee "$f" >/dev/null 2>&1 || true',
+  })
   noctalia.osd.show(if trueTone then "sun" else "sun-off", if trueTone then "True Tone On" else "True Tone Off", {
     inactive = not trueTone,
   })
   render()
+end
+
+function onRefreshModeChange(indexStr, _text)
+  local idx = tonumber(indexStr) or 0
+  local key = refreshOptionKeys[idx + 1] or "max"
+  local label = refreshOptions[idx + 1] or "120 Hz"
+  refreshIndex = idx
+  refreshModeKey = key
+  render()
+  noctalia.runAsync({ "display-refresh", "set", key }, function(res)
+    if res.exitCode == 0 then
+      noctalia.osd.show("device-laptop", "Display: " .. label, {
+        inactive = (key == "60"),
+      })
+    else
+      noctalia.notifyError("Display Refresh", "Could not switch display refresh mode.")
+    end
+    pollSystemServices()
+  end)
 end
 
 function onTogglePrivacyDot(value)

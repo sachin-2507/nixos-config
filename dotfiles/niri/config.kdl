@@ -125,6 +125,12 @@ window-rule {
     open-floating true
 }
 
+// Engage on-demand ProMotion / adaptive VRR automatically for media players and games
+window-rule {
+    match app-id=r#"^(mpv|gamescope|steam_app_.*)$"#
+    variable-refresh-rate true
+}
+
 // Recommended by Noctalia v5 so notifications & launcher reliably activate windows
 debug {
     honor-xdg-activation-with-invalid-serial

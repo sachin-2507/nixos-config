@@ -163,7 +163,10 @@ let
           sudo nixos-rebuild switch --flake ${flakeDir}#${hostName}
           systemd-tmpfiles --user --create
     ''
-    + lib.optionalString hasNoctalia "    @if systemctl --user is-active --quiet noctalia; then noctalia msg config-reload >/dev/null 2>&1 || true; fi\n"
+    + lib.optionalString hasNoctalia (
+      "    @if systemctl --user is-active --quiet noctalia; then noctalia msg config-reload >/dev/null 2>&1 || true; fi\n"
+      + "    @if command -v display-refresh >/dev/null 2>&1; then display-refresh restore >/dev/null 2>&1 || true; fi\n"
+    )
     + ''
 
       # Roll back to the previous NixOS generation
