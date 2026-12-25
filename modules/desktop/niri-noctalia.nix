@@ -88,7 +88,7 @@ let
     entry = "panel.luau"
     width = 460
     height = ${toString panelHeight}
-    placement = "floating"
+    placement = "attached"
     position = "center"
   '';
 

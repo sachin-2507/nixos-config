@@ -665,6 +665,13 @@ render = function()
 
   local headerItems: { UiNode } = {
     ui.row({ align = "center", gap = 8, flexGrow = 1 }, {
+      ui.button({
+        glyph = "arrow-left",
+        variant = "ghost",
+        controlSize = "sm",
+        tooltip = "Back to Control Center",
+        onClick = "onBackToHome",
+      }),
       ui.glyph({ name = headerGlyph, size = 18, color = "primary" }),
       ui.label({ text = headerTitle, fontSize = 16, fontWeight = "semibold", color = "on_surface" }),
     }),
@@ -766,6 +773,10 @@ end
 
 function onCloseClick()
   panel.close()
+end
+
+function onBackToHome()
+  noctalia.runAsync({ "noctalia", "msg", "panel-open", "control-center", "home" })
 end
 
 function update()
