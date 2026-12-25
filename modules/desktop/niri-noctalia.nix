@@ -200,6 +200,83 @@ let
     '';
   };
 
+  # Copy selected file/folder paths cleanly to the Wayland clipboard (used by COSMIC Files).
+  copyPathScript = pkgs.writeShellApplication {
+    name = "cosmic-copy-path";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.noctalia
+      pkgs.wl-clipboard
+    ];
+    text = ''
+      [ "$#" -gt 0 ] || exit 0
+      printf '%s\n' "$@" | wl-copy
+      if [ "$#" -eq 1 ]; then
+        noctalia msg osd-show copy "Path Copied" >/dev/null 2>&1 || true
+      else
+        noctalia msg osd-show copy "$# Paths Copied" >/dev/null 2>&1 || true
+      fi
+    '';
+  };
+
+  # Declarative, profile-aware right-click context actions for COSMIC Files (native RON config).
+  mkContextAction =
+    {
+      name,
+      selection,
+      command,
+      confirm ? false,
+    }:
+    ''
+      (
+          name: "${name}",
+          confirm: ${if confirm then "true" else "false"},
+          selection: ${selection},
+          steps: [
+              "${command}",
+          ],
+      ),
+    '';
+
+  cosmicContextActions = pkgs.writeText "cosmic-files-context-actions" (
+    "[\n"
+    + lib.concatStrings (
+      lib.optional cont.localsend.enable (mkContextAction {
+        name = "Send via LocalSend";
+        selection = "Files";
+        command = "localsend_app %F";
+      })
+      ++ lib.optional cont.valent.enable (mkContextAction {
+        name = "Send via Valent (Phone)";
+        selection = "Files";
+        command = "valent %U";
+      })
+      ++ lib.optional cont.tailscale.enable (mkContextAction {
+        name = "Send via Taildrop";
+        selection = "Files";
+        command = "taildrop-send %F";
+      })
+      ++ lib.optional config.my.dev.zed.enable (mkContextAction {
+        name = "Open in Zed";
+        selection = "Any";
+        command = "zeditor %F";
+      })
+      ++ lib.optional config.my.antigravity.enable (mkContextAction {
+        name = "Open in Antigravity";
+        selection = "Folders";
+        command = "antigravity %F";
+      })
+      ++ [
+        (mkContextAction {
+          name = "Copy Path";
+          selection = "Any";
+          command = "cosmic-copy-path %F";
+        })
+      ]
+    )
+    + "]\n"
+  );
+
   mpvConfig = pkgs.writeText "mpv.conf" (
     if config.my.isAurora then
       ''
@@ -223,6 +300,15 @@ in
       enable = true;
       package = niriPkg;
       useNautilus = false;
+    };
+
+    # --- Hybrid Wayland Portals (Obsidian COSMIC FileChooser + Niri ScreenCast) ---
+    # Routes every Open/Save/Import dialog across Firefox, Chrome, Bitwarden, Zed,
+    # Antigravity, and Flatpaks through native Rust/Iced xdg-desktop-portal-cosmic,
+    # while keeping xdg-desktop-portal-gnome for Niri's Mutter ScreenCast interface.
+    xdg.portal = {
+      extraPortals = [ cosmicPkgs.xdg-desktop-portal-cosmic ];
+      config.niri."org.freedesktop.impl.portal.FileChooser" = lib.mkForce "cosmic";
     };
 
     # --- Desktop Shell: Noctalia v5 (pure C++ / Cairo / Wayland, zero GTK, zero Qt) ---
@@ -268,6 +354,7 @@ in
         # Fallback SVG icon theme + tiny CSS-only GTK3 theme for Noctalia dynamic GTK3/4 sync
         adwaita-icon-theme
         adw-gtk3
+        copyPathScript
       ])
       ++ (with cosmicPkgs; [
         # Pure Rust/Iced COSMIC apps (100% cached, zero Qt)
@@ -324,6 +411,8 @@ in
         "L+ %h/.config/cosmic/com.system76.CosmicTerm/v1/font_name - - - - ${../../dotfiles/cosmic/term-font-name}"
         "L+ %h/.config/cosmic/com.system76.CosmicTerm/v1/font_size - - - - ${../../dotfiles/cosmic/term-font-size}"
         "L+ %h/.config/cosmic/com.system76.CosmicTerm/v1/tab_new_inherit_working_directory - - - - ${../../dotfiles/cosmic/term-inherit-cwd}"
+        "d %h/.config/cosmic/com.system76.CosmicFiles/v1 0755 - - -"
+        "L+ %h/.config/cosmic/com.system76.CosmicFiles/v1/context_actions - - - - ${cosmicContextActions}"
 
         # --- Writable seed configs for Helix & btop (populated if absent so Noctalia hooks can update) ---
         "d %h/.config/helix 0755 - - -"

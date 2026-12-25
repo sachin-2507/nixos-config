@@ -14,7 +14,7 @@ Built around a cohesive, **zero-Qt, pure-Wayland desktop** (**Niri** + **Noctali
   - **Native System & Connect Hub (`aurora/controls`):** Hardware-adaptive 2-tab Noctalia v5 Luau panel (`System` | `Connect`) + subtle top-bar **Connect** indicator widget. **System** (`Mod+Shift+M` / right-click notch) controls Auto-Brightness (+ Reset), True Tone, Top Bar, Bottom Dock, Lid Close (`Caffeine Guard` / `Always Suspend` / `Stay Awake`), Idle Sleep, and Boot macOS Next. **Connect** (`Mod+Shift+K` / top-bar indicator) gives 1-click toggles & launchers for Tailscale, AirPlay Receiver (`UxPlay`), Syncthing, Universal Control (`lan-mouse`), LocalSend, Valent, Android Mirror (`scrcpy`), and Bitwarden.
   - **Passkeys, Chrome & Cross-Device Continuity:** Official **Google Chrome** (`aarch64-linux` + `x86_64-linux` native Wayland HiDPI, VA-API, 2-finger macOS swipe, Bluetooth caBLE QR passkeys), **Bitwarden** (Desktop Touch ID/Polkit unlock + SSH agent + `rbw` + auto-installed Firefox & Chrome extensions), **LocalSend** (AirDrop), **Valent** (zero-Qt KDE Connect for Android/iOS), **Tailscale** (zero-sudo UI toggle), **Syncthing**, **lan-mouse** (Universal Control), **UxPlay** (AirPlay 2 receiver), **scrcpy** (Android mirroring), **usbmuxd/ifuse/gvfs** (USB-C iPhone files in COSMIC Files), **rclone**, and a pure-Rust modern shell (**starship**, **atuin** synced history, **zoxide**, **fzf**, **rg**, **fd**, **eza**, **bat**, **mosh**).
   - **Unified Live Theme Engine:** Custom **Obsidian** palette (`#111114` surface + `#8ab4f8` sapphire accent) synced live across **Niri**, **COSMIC UI & Terminal**, **GTK3/GTK4 (`adw-gtk3`)**, **Helix**, **btop**, and **Noctalia Greeter**.
-  - **Core Apps:** Pure Rust/Iced COSMIC apps (`cosmic-term`, `cosmic-files`, `cosmic-edit`, `cosmic-store` — 100% cached from `cache.nixos.org`), plus pure native Wayland `imv`, `mpv` (AVD VA-API on Apple Silicon, `auto-safe` on Linux), and `helix`.
+  - **Core Apps & Native File Picker:** Pure Rust/Iced COSMIC apps (`cosmic-term`, `cosmic-files` with declarative right-click sharing & dev `context_actions`, `cosmic-edit`, `cosmic-store` — 100% cached from `cache.nixos.org`) plus `xdg-desktop-portal-cosmic` (`FileChooser = cosmic`) so every app uses the native Obsidian COSMIC file picker, alongside native Wayland `imv`, `mpv` (AVD VA-API on Apple Silicon, `auto-safe` on Linux), and `helix`.
 - **Truly Modular Across Macs & Linux PCs:**
   - **Aurora Silicon Macs:** Preserves `sudo aurora-update`, GRUB/Stage 2 trial updates, binary caches, Apple Silicon kernel, Mesa/Vulkan, AVD VA-API, `speakerguardd-v2`, Touch ID/SEP, and `aurora-flatpak-gl`.
   - **Standard Linux (`x86_64-linux` / `aarch64-linux`):** `modules/core/workstation.nix` automatically wires PipeWire, NetworkManager, Bluetooth, `hardware.graphics`, Firefox, `power-profiles-daemon`, `zramSwap`, `printing`, `udisks2`, and `fwupd` with `lib.mkDefault` so any Linux laptop or desktop boots fully functional out of the box.
@@ -45,8 +45,8 @@ nixos-config/
 │   ├── core/
 │   │   ├── common.nix             # Base CLI, fonts, timezone, logind, nh, ujust + ~/.config/just/justfile
 │   │   ├── workstation.nix        # Cross-platform desktop plumbing (PipeWire, NM, BT, Firefox policies, zram)
-│   │   ├── aurora.nix             # Aurora minimal profile, aurora.update.flake, cec=false
-│   │   ├── aurora-ambient.nix     # Apple Silicon ALS auto-brightness & True Tone + ambient.kdl
+│   │   ├── aurora.nix             # Aurora minimal profile, aurora.update.flake, cec=false, Secure Enclave FIDO2
+│   │   ├── aurora-ambient.nix     # Apple Silicon True Tone (CTM) + ambient.kdl (native auto-brightness via Aurora)
 │   │   └── flatpak.nix            # Declarative Flathub remote + Flatpak app sync
 │   ├── desktop/
 │   │   ├── niri-noctalia.nix      # Niri + Noctalia v5 + Greeter + COSMIC apps + 3-mode lid guard

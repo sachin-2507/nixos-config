@@ -43,6 +43,64 @@ let
         "$@"
     '';
   };
+
+  # Clean right-click Taildrop sender (used by COSMIC Files context actions or CLI).
+  # Sends immediately when one online Tailscale peer exists; opens a compact fzf picker
+  # when multiple peers exist, and reports results via desktop notification.
+  taildropSendScript = pkgs.writeShellApplication {
+    name = "taildrop-send";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.jq
+      pkgs.libnotify
+      pkgs.tailscale
+    ];
+    text = ''
+      if [ "$#" -eq 0 ]; then
+        exit 0
+      fi
+
+      status_json="$(tailscale status --json 2>/dev/null || true)"
+      if [ -z "$status_json" ]; then
+        notify-send -a "Taildrop" -i network-offline "Tailscale Disconnected" \
+          "Enable Tailscale Mesh in Connect & Sync before sending files." || true
+        exit 1
+      fi
+
+      peers="$(printf '%s' "$status_json" | jq -r '
+        [(.Peer // {}) | to_entries[] | .value | select(.Online == true) | .HostName]
+        | unique | .[]
+      ' 2>/dev/null || true)"
+
+      if [ -z "$peers" ]; then
+        notify-send -a "Taildrop" -i network-offline "No Online Tailscale Devices" \
+          "Bring another device online on your Tailnet to receive files." || true
+        exit 1
+      fi
+
+      peer_count="$(printf '%s\n' "$peers" | wc -l | tr -d '[:space:]')"
+      target=""
+
+      if [ "$peer_count" -eq 1 ]; then
+        target="$peers"
+      elif [ -t 0 ] && command -v fzf >/dev/null 2>&1; then
+        target="$(printf '%s\n' "$peers" | fzf --prompt="Send via Taildrop to > " --height=40% --reverse || true)"
+      else
+        exec cosmic-term -e "$0" "$@"
+      fi
+
+      [ -n "$target" ] || exit 0
+
+      if tailscale file cp "$@" "''${target}:"; then
+        notify-send -a "Taildrop" -i document-send "Sent via Taildrop" \
+          "Delivered $# item(s) to $target." || true
+      else
+        notify-send -a "Taildrop" -i dialog-error "Taildrop Failed" \
+          "Could not send files to $target." || true
+        exit 1
+      fi
+    '';
+  };
 in
 {
   config = lib.mkMerge [
@@ -78,6 +136,8 @@ in
 
     # --- 3. Tailscale (Private WireGuard Mesh VPN + Zero-sudo UI Control) ---
     (lib.mkIf cfg.tailscale.enable {
+      environment.systemPackages = [ taildropSendScript ];
+
       services.tailscale = {
         enable = true;
         useRoutingFeatures = lib.mkDefault "both";
