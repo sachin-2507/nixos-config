@@ -830,21 +830,27 @@ end
 function onBarModeChange(indexStr, _text)
   local idx = tonumber(indexStr) or 0
   barModeIndex = idx
+  -- Notched MacBooks already reserve the 37px strip via Niri eDP-1 struts;
+  -- non-notched displays (thickness != 37) reserve space directly in Always Visible mode.
+  local isNotched = (tonumber(noctalia.getSetting("bar.default.thickness") or 0) == 37)
   if idx == 0 then
     applyCommands({
       { "noctalia", "msg", "config-set", "bar.default.enabled", "true" },
       { "noctalia", "msg", "config-set", "bar.default.auto_hide", "false" },
       { "noctalia", "msg", "config-set", "bar.default.smart_auto_hide", "true" },
+      { "noctalia", "msg", "config-set", "bar.default.reserve_space", "false" },
     }, 1)
   elseif idx == 1 then
     applyCommands({
       { "noctalia", "msg", "config-set", "bar.default.enabled", "true" },
       { "noctalia", "msg", "config-set", "bar.default.auto_hide", "false" },
       { "noctalia", "msg", "config-set", "bar.default.smart_auto_hide", "false" },
+      { "noctalia", "msg", "config-set", "bar.default.reserve_space", if isNotched then "false" else "true" },
     }, 1)
   else
     applyCommands({
       { "noctalia", "msg", "config-set", "bar.default.enabled", "false" },
+      { "noctalia", "msg", "config-set", "bar.default.reserve_space", "false" },
     }, 1)
   end
   render()
@@ -858,16 +864,19 @@ function onDockModeChange(indexStr, _text)
       { "noctalia", "msg", "config-set", "dock.enabled", "true" },
       { "noctalia", "msg", "config-set", "dock.auto_hide", "false" },
       { "noctalia", "msg", "config-set", "dock.smart_auto_hide", "true" },
+      { "noctalia", "msg", "config-set", "dock.reserve_space", "false" },
     }, 1)
   elseif idx == 1 then
     applyCommands({
       { "noctalia", "msg", "config-set", "dock.enabled", "true" },
       { "noctalia", "msg", "config-set", "dock.auto_hide", "false" },
       { "noctalia", "msg", "config-set", "dock.smart_auto_hide", "false" },
+      { "noctalia", "msg", "config-set", "dock.reserve_space", "true" },
     }, 1)
   else
     applyCommands({
       { "noctalia", "msg", "config-set", "dock.enabled", "false" },
+      { "noctalia", "msg", "config-set", "dock.reserve_space", "false" },
     }, 1)
   end
   render()

@@ -64,7 +64,7 @@ tomlFormat.generate "noctalia-config.toml" {
       enabled = cfg.barMode != "hidden";
       auto_hide = false;
       smart_auto_hide = cfg.barMode == "smart";
-      reserve_space = false;
+      reserve_space = (!cfg.notchBar) && (cfg.barMode == "always");
       auto_hide_reserve_space = false;
       show_on_workspace_switch = true;
       layer = "auto";
@@ -152,7 +152,7 @@ tomlFormat.generate "noctalia-config.toml" {
     auto_hide = false;
     smart_auto_hide = cfg.dockMode == "smart";
     auto_hide_reveal_delay_ms = 120;
-    reserve_space = false;
+    reserve_space = cfg.dockMode == "always";
     margin_edge = 10;
     radius = 16;
     radius_top_left = 16;
