@@ -134,7 +134,7 @@ let
         fi
       done
       if command -v valent >/dev/null 2>&1; then
-        printf "  user/%-24s %s\n" "valent (xdg-autostart)" "$(systemctl --user is-active app-ca.andyholmes.Valent-autostart@autostart.service 2>/dev/null || echo inactive)"
+        printf "  user/%-24s %s\n" "valent (xdg-autostart)" "$(systemctl --user is-active app-ca.andyholmes.Valent-autostart@autostart.service 2>/dev/null || true)"
       fi
       for s in aurora-fido tailscaled avahi-daemon usbmuxd power-profiles-daemon automatic-timezoned; do
         if systemctl list-unit-files "$s.service" 2>/dev/null | grep -q "$s.service"; then

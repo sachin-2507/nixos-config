@@ -28,9 +28,5 @@ in
     # Expose Apple Secure Enclave + Touch ID as a hardware FIDO2/U2F passkey & SSH key
     # whenever the passkeys profile is enabled on Apple Silicon.
     aurora.fido.enable = lib.mkIf config.my.passkeys.enable (mkAuroraDefault true);
-
-    # Enable firmware-native Apple AirDrop over Broadcom AWDL (`omdrop-awdl`) on-demand
-    # (createAtBoot = false keeps Wi-Fi untouched until toggled on in Connect & Sync).
-    aurora.awdl.enable = lib.mkIf config.my.continuity.enable (mkAuroraDefault true);
   };
 }

@@ -43,19 +43,6 @@ let
         "$@"
     '';
   };
-
-  androidMirrorDesktop = pkgs.makeDesktopItem {
-    name = "android-mirror";
-    desktopName = "Android Mirror (scrcpy)";
-    comment = "Mirror and control your Android phone over USB or Wi-Fi";
-    exec = "${androidMirrorScript}/bin/android-mirror";
-    icon = "phone";
-    categories = [
-      "Utility"
-      "Network"
-    ];
-    terminal = false;
-  };
 in
 {
   config = lib.mkMerge [
@@ -202,13 +189,31 @@ in
     })
 
     # --- 7. Android Screen Mirroring (scrcpy + ADB; USB permissions handled by systemd uaccess) ---
+    # Launch cleanly from Connect & Sync -> Mirror Android (or `android-mirror` CLI) without
+    # cluttering the App Launcher with duplicate scrcpy / console entries.
     (lib.mkIf cfg.androidMirror.enable {
       environment.systemPackages = [
         pkgs.android-tools
         pkgs.scrcpy
         androidMirrorScript
-        androidMirrorDesktop
       ];
+    })
+
+    # Hide utility / duplicate desktop entries already integrated into Noctalia's Connect tab
+    # so the App Launcher stays focused on real daily GUI applications.
+    (lib.mkIf config.my.desktop.niriNoctalia.enable {
+      systemd.user.tmpfiles.users = lib.genAttrs config.my.users (_: {
+        rules =
+          [ "d %h/.local/share/applications 0755 - - -" ]
+          ++ lib.optionals cfg.androidMirror.enable [
+            "L+ %h/.local/share/applications/scrcpy.desktop - - - - ${../../dotfiles/xdg/hidden.desktop}"
+            "L+ %h/.local/share/applications/scrcpy-console.desktop - - - - ${../../dotfiles/xdg/hidden.desktop}"
+          ]
+          ++ lib.optional cfg.syncthing.enable
+            "L+ %h/.local/share/applications/syncthing-ui.desktop - - - - ${../../dotfiles/xdg/hidden.desktop}"
+          ++ lib.optional cfg.lanMouse.enable
+            "L+ %h/.local/share/applications/de.feschber.LanMouse.desktop - - - - ${../../dotfiles/xdg/hidden.desktop}";
+      });
     })
 
     # --- 8. iPhone / iPad USB-C Access in COSMIC Files ---
