@@ -60,9 +60,9 @@ local VISIBILITY_MODES = { "Smart Auto-Hide", "Always Visible", "Hidden" }
 local LID_MODES = { "Caffeine Guard", "Always Suspend", "Stay Awake" }
 local LID_MODE_KEYS = { "caffeine", "suspend", "ignore" }
 local LID_SUBTITLES = {
-  "Suspend on lid close unless Caffeine is active",
+  "Suspend unless Caffeine is active",
   "Always suspend when closing the lid",
-  "Stay awake on lid close (clamshell / downloads)",
+  "Stay awake on lid close (clamshell)",
 }
 local IDLE_SLEEP_MODES = { "15 min", "30 min", "1 hour", "Never" }
 
@@ -670,7 +670,7 @@ render = function()
     }),
   }
   if closeButton then
-    table.insert(headerItems, ui.button({ glyph = "x", variant = "ghost", controlSize = "sm", onClick = "onClose" }))
+    table.insert(headerItems, ui.button({ glyph = "x", variant = "ghost", controlSize = "sm", onClick = "onCloseClick" }))
   end
 
   local rootChildren: { UiNode } = {
@@ -762,6 +762,10 @@ end
 
 function onClose()
   panel.setWantsSecondTicks(false)
+end
+
+function onCloseClick()
+  panel.close()
 end
 
 function update()
